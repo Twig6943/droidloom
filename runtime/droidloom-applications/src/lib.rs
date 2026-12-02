@@ -14,8 +14,7 @@ use std::path::{Path, PathBuf};
 
 use droidloom_contracts::applications::application_id;
 use droidloom_supervisor::control::{
-    AndroidApplication, ControlRequest, DEFAULT_CONTROL_SOCKET, link_scheme,
-    parse_launch_resolution, request,
+    AndroidApplication, ControlRequest, DEFAULT_CONTROL_SOCKET, parse_launch_resolution, request,
 };
 use serde::{Deserialize, Serialize};
 use tempfile::NamedTempFile;
@@ -309,7 +308,6 @@ pub fn reconcile(
         applications: applications.len(),
         ..ReconcileSummary::default()
     };
-    let host = host_schemes(&paths.applications);
     let mut live_desktops = BTreeSet::new();
     let mut live_icons = BTreeSet::new();
 
@@ -337,6 +335,8 @@ pub fn reconcile(
             }
         }
     }
+
+    let droidloomctl = droidloomctl_path();
 
     for application in &applications {
         let id = application_id(source.user(), &application.component);
@@ -383,7 +383,7 @@ pub fn reconcile(
             application,
             source.user(),
             has_icon.then_some(icon_name.as_str()),
-            &host,
+            &droidloomctl,
         );
         if let Some(resolution) = resolution {
             desktop = with_launch_resolution(desktop, &resolution);
@@ -637,67 +637,18 @@ fn with_launch_resolution(desktop: String, resolution: &str) -> String {
     result
 }
 
-/// Link schemes the host's own applications open. An entry in the user's folder
-/// wins over the system's, so Android would otherwise take their links.
-fn host_schemes(applications: &Path) -> BTreeSet<String> {
-    let system = std::env::var_os("XDG_DATA_DIRS")
-        .filter(|directories| !directories.is_empty())
-        .unwrap_or_else(|| "/usr/local/share:/usr/share".into());
-    std::iter::once(applications.to_owned())
-        .chain(std::env::split_paths(&system).map(|path| path.join("applications")))
-        .filter_map(|directory| fs::read_to_string(directory.join("mimeinfo.cache")).ok())
-        .flat_map(|cache| cached_schemes(&cache))
-        .collect()
-}
-
-fn cached_schemes(cache: &str) -> Vec<String> {
-    cache
-        .lines()
-        .filter_map(|line| line.strip_prefix("x-scheme-handler/")?.split_once('='))
-        .filter(|(_, entries)| {
-            entries
-                .split(';')
-                .any(|entry| !entry.is_empty() && !entry.starts_with("droidloom-"))
-        })
-        .map(|(scheme, _)| scheme.to_owned())
-        .collect()
-}
-
-/// Desktops find the application for a link in this folder's cache, so it is
-/// renewed whenever an entry changed.
-pub fn refresh_link_handlers(applications: &Path) {
-    match std::process::Command::new("update-desktop-database")
-        .arg("--quiet")
-        .arg(applications)
-        .status()
-    {
-        Ok(status) if status.success() => {}
-        Ok(status) => eprintln!("droidloom-applications: link handlers not refreshed: {status}"),
-        Err(error) => eprintln!("droidloom-applications: link handlers not refreshed: {error}"),
-    }
-}
-
 fn desktop_entry(
     application: &AndroidApplication,
     user: u32,
     icon: Option<&str>,
-    host: &BTreeSet<String>,
+    droidloomctl: &Path,
 ) -> String {
     let icon = icon.unwrap_or("application-x-executable");
-    let links: String = application
-        .schemes
-        .iter()
-        .filter(|scheme| link_scheme(scheme) && !host.contains(*scheme))
-        .map(|scheme| format!("x-scheme-handler/{scheme};"))
-        .collect();
-    let (uri, links) = if links.is_empty() {
-        ("", links)
-    } else {
-        (" %u", format!("MimeType={links}\n"))
-    };
     format!(
-        "[Desktop Entry]\nType=Application\nVersion=1.0\nName={}\nComment=Android application via Droidloom\nTryExec=/usr/bin/droidloomctl\nExec=/usr/bin/droidloomctl launch {} --component {} --user {}{uri}\nIcon={}\n{links}Terminal=false\nStartupNotify=true\nCategories=X-Droidloom;\nStartupWMClass={}\nX-Droidloom-Managed=true\nX-Droidloom-Package={}\nX-Droidloom-Component={}\nX-Droidloom-User={}\n",
+        "[Desktop Entry]\nType=Application\nVersion=1.0\nName={}\nComment=Android application via Droidloom\nTryExec={}\nExec={} launch {} --component {} --user {}\nIcon={}\nTerminal=false\nStartupNotify=true\nStartupWMClass={}\nX-Droidloom-Managed=true\nX-Droidloom-Package={}\nX-Droidloom-Component={}\nX-Droidloom-User={}\n",
         escape_desktop_value(&application.name),
+        droidloomctl.display(),
+        droidloomctl.display(),
         application.package,
         application.component,
         user,
@@ -707,6 +658,20 @@ fn desktop_entry(
         application.component,
         user
     )
+}
+
+/// Locate the `droidloomctl` shipped next to this executable.
+///
+/// Distribution packages install both under `/usr/bin`; AppImages extract
+/// both into the same `bin` directory. The historical absolute path is the
+/// fallback when no sibling exists, for example in unit tests or unusual
+/// packaging layouts.
+fn droidloomctl_path() -> PathBuf {
+    std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.parent().map(|dir| dir.join("droidloomctl")))
+        .filter(|path| path.is_file())
+        .unwrap_or_else(|| PathBuf::from("/usr/bin/droidloomctl"))
 }
 
 fn escape_desktop_value(value: &str) -> String {
@@ -901,7 +866,6 @@ mod tests {
             package: package.into(),
             component: component.into(),
             icon_key: icon_key.into(),
-            schemes: Vec::new(),
         }
     }
 
@@ -1165,31 +1129,17 @@ mod tests {
             "org.mozilla.firefox/.App",
             "one",
         );
-        let entry = desktop_entry(&application, 0, Some("droidloom-icon"), &BTreeSet::new());
+        let entry = desktop_entry(
+            &application,
+            0,
+            Some("droidloom-icon"),
+            Path::new("/usr/bin/droidloomctl"),
+        );
         assert!(entry.contains("Name=Firefox\\nAndroid"));
         assert!(entry.contains(
             "Exec=/usr/bin/droidloomctl launch org.mozilla.firefox --component org.mozilla.firefox/.App --user 0"
         ));
         assert!(!entry.contains("droidloomctl start"));
-        assert!(!entry.contains("MimeType"));
-    }
-
-    #[test]
-    fn entries_take_the_links_no_host_application_opens() {
-        let host = cached_schemes(
-            "[MIME Cache]\ntext/html=firefox.desktop;\n\
-             x-scheme-handler/mailto=thunderbird.desktop;droidloom-a.desktop;\n\
-             x-scheme-handler/tg=droidloom-a.desktop;\n",
-        )
-        .into_iter()
-        .collect();
-        let mut application = application("Chat", "org.chat", "org.chat/.App", "one");
-        application.schemes = ["https", "mailto", "tg", "bad;name", "org.chat"]
-            .map(Into::into)
-            .into();
-        let entry = desktop_entry(&application, 0, None, &host);
-        assert!(entry.contains("\nMimeType=x-scheme-handler/tg;x-scheme-handler/org.chat;\n"));
-        assert!(entry.contains("launch org.chat --component org.chat/.App --user 0 %u\n"));
     }
 
     #[test]
