@@ -336,6 +336,8 @@ pub fn reconcile(
         }
     }
 
+    let droidloomctl = droidloomctl_path();
+
     for application in &applications {
         let id = application_id(source.user(), &application.component);
         let desktop_name = format!("droidloom-{id}.desktop");
@@ -381,6 +383,7 @@ pub fn reconcile(
             application,
             source.user(),
             has_icon.then_some(icon_name.as_str()),
+            &droidloomctl,
         );
         if let Some(resolution) = resolution {
             desktop = with_launch_resolution(desktop, &resolution);
@@ -631,11 +634,18 @@ fn with_launch_resolution(desktop: String, resolution: &str) -> String {
     result
 }
 
-fn desktop_entry(application: &AndroidApplication, user: u32, icon: Option<&str>) -> String {
+fn desktop_entry(
+    application: &AndroidApplication,
+    user: u32,
+    icon: Option<&str>,
+    droidloomctl: &Path,
+) -> String {
     let icon = icon.unwrap_or("application-x-executable");
     format!(
-        "[Desktop Entry]\nType=Application\nVersion=1.0\nName={}\nComment=Android application via Droidloom\nTryExec=/usr/bin/droidloomctl\nExec=/usr/bin/droidloomctl launch {} --component {} --user {}\nIcon={}\nTerminal=false\nStartupNotify=true\nStartupWMClass={}\nX-Droidloom-Managed=true\nX-Droidloom-Package={}\nX-Droidloom-Component={}\nX-Droidloom-User={}\n",
+        "[Desktop Entry]\nType=Application\nVersion=1.0\nName={}\nComment=Android application via Droidloom\nTryExec={}\nExec={} launch {} --component {} --user {}\nIcon={}\nTerminal=false\nStartupNotify=true\nStartupWMClass={}\nX-Droidloom-Managed=true\nX-Droidloom-Package={}\nX-Droidloom-Component={}\nX-Droidloom-User={}\n",
         escape_desktop_value(&application.name),
+        droidloomctl.display(),
+        droidloomctl.display(),
         application.package,
         application.component,
         user,
@@ -645,6 +655,20 @@ fn desktop_entry(application: &AndroidApplication, user: u32, icon: Option<&str>
         application.component,
         user
     )
+}
+
+/// Locate the `droidloomctl` shipped next to this executable.
+///
+/// Distribution packages install both under `/usr/bin`; AppImages extract
+/// both into the same `bin` directory. The historical absolute path is the
+/// fallback when no sibling exists, for example in unit tests or unusual
+/// packaging layouts.
+fn droidloomctl_path() -> PathBuf {
+    std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.parent().map(|dir| dir.join("droidloomctl")))
+        .filter(|path| path.is_file())
+        .unwrap_or_else(|| PathBuf::from("/usr/bin/droidloomctl"))
 }
 
 fn escape_desktop_value(value: &str) -> String {
@@ -1076,7 +1100,12 @@ mod tests {
             "org.mozilla.firefox/.App",
             "one",
         );
-        let entry = desktop_entry(&application, 0, Some("droidloom-icon"));
+        let entry = desktop_entry(
+            &application,
+            0,
+            Some("droidloom-icon"),
+            Path::new("/usr/bin/droidloomctl"),
+        );
         assert!(entry.contains("Name=Firefox\\nAndroid"));
         assert!(entry.contains(
             "Exec=/usr/bin/droidloomctl launch org.mozilla.firefox --component org.mozilla.firefox/.App --user 0"

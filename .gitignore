@@ -15,3 +15,17 @@ __pycache__/
 *.pkg.tar.*
 **/*.swp
 **/*~
+
+# Kate
+*.kate-swp
+
+AppImage/droidloom*
+
+# AppImage
+AppDir/
+dist/
+
+*.tar.zst
+
+quick-sharun*
+get-debloated-pkgs*
