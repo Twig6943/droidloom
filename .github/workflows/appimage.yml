@@ -34,12 +34,14 @@ jobs:
       - name: Install base dependencies
         run: |
           pacman -Syu --noconfirm archlinux-keyring
-          pacman -Syu --noconfirm pkg-config \
-          base-devel \
-          sudo \
-          wget \
-          patchelf \
-          xorg-server-xvfb
+          pacman -Syu --noconfirm \
+            pkg-config \
+            base-devel \
+            sudo \
+            wget \
+            curl \
+            patchelf \
+            xorg-server-xvfb
 
       - name: Create build user
         run: |
@@ -49,27 +51,43 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v6
 
-      - name: Fix permissions
-        run: chown -R builder:builder .
-
-      - name: Build
+      - name: Configure Droidloom repository
         run: |
-          sudo -u builder sh <<'EOF'
           set -e
-          curl -fLO https://denialwm.github.io/droidloom/install.sh
-          chmod +x install.sh
-          ./install.sh
+
+          MACHINE=$(uname -m)
+
+          cat > /etc/pacman.d/droidloom.conf <<EOF
+          [droidloom]
+          SigLevel = Never
+          Server = https://denialwm.github.io/droidloom/${MACHINE}
+          CacheServer = https://github.com/denialwm/droidloom/releases/download/packages
           EOF
-          ls -lh
-          cd ../packaging/AppImage
+
+          printf '\nInclude = /etc/pacman.d/droidloom.conf\n' >> /etc/pacman.conf
+
+      - name: Install Droidloom
+        run: |
+          pacman -Syu --needed --noconfirm \
+            droidloom-runtime \
+            droidloom-image
+
+      - name: Build AppImage
+        run: |
+          chown -R builder:builder .
+          sudo -u builder bash <<'EOF'
+          set -e
+
+          cd packaging/AppImage
           chmod +x ./*.sh
           ./AppImage.sh
+          EOF
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v7
         with:
           name: AppImage
-          path: "AppImage/dist/*.AppImage"
+          path: "packaging/AppImage/dist/*.AppImage"
           archive: false
 
       - name: Create GitHub Release
@@ -78,7 +96,7 @@ jobs:
         with:
           tag_name: ${{ github.event.inputs.release_tag || github.ref_name }}
           name: ${{ github.event.inputs.release_tag || github.ref_name }}
-          files: "AppImage/dist/*.AppImage"
+          files: "packaging/AppImage/dist/*.AppImage"
           generate_release_notes: true
           draft: false
           prerelease: ${{ github.event.inputs.prerelease == 'true' }}
