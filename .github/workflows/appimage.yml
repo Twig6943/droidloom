@@ -56,13 +56,12 @@ jobs:
         run: |
           sudo -u builder sh <<'EOF'
           set -e
-          cd aur/
-          makepkg -p PKGBUILD-git -fs --noconfirm
+          curl -fLO https://denialwm.github.io/droidloom/install.sh
+          chmod +x install.sh
+          ./install.sh
           EOF
           ls -lh
-          cd aur
-          pacman --noconfirm -U ./*.pkg.tar.zst
-          cd ../AppImage
+          cd ../packaging/AppImage
           chmod +x ./*.sh
           ./AppImage.sh
 
