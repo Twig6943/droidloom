@@ -25,6 +25,7 @@ export OUTPATH=./dist
 export OUTNAME="Droidloom${VARIANT}-${VERSION}-${ARCH}.AppImage"
 
 export ADD_HOOKS="self-updater.hook"
+export UPINFO="gh-releases-zsync|${GITHUB_REPOSITORY%/*}|${GITHUB_REPOSITORY#*/}|latest|*$ARCH.AppImage.zsync"
 export ICON=DUMMY
 export DESKTOP=/usr/share/applications/droidloom-install-apk.desktop
 export MAIN_BIN=/usr/bin/droidloomctl
@@ -36,7 +37,7 @@ rm -rf ./AppDir ./dist
 
 # Download quick-sharun
 #wget --retry-connrefused --tries=30 "$SHARUN" -O ./quick-sharun
-wget --retry-connrefused --tries=30 -4 "$SHARUN" -O ./quick-sharun
+wget --retry-connrefused --tries=30 "$SHARUN" -O ./quick-sharun
 
 chmod +x ./quick-sharun
 
