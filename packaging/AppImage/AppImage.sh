@@ -6,7 +6,7 @@ set -eu
 # droidloom-runtime
 # droidloom-image
 # droidloom-base
-# droidloom-gapps (optional)
+# droidloom-gapps (optional) / Set DROIDLOOM_GAPPS=1 to bundle gapps to the AppImage
 # Installed on the system you're going to build an AppImage on.
 # See docs/BUILDING.md to see how those packages can be built, or run ship.yml workflow
 
@@ -31,16 +31,16 @@ chmod +x ./quick-sharun
 
 # Deploy dependencies
 ./quick-sharun \
+    /usr/bin/droidloom* \
     /usr/lib/droidloom \
-    /usr/share/droidloom \
     /usr/lib/droidloom/images/images/product.img \
     /usr/lib/droidloom/images/images/system.img \
     /usr/lib/droidloom/images/images/system_ext.img \
     /usr/lib/droidloom/images/images/vendor.raw.img \
     /usr/lib/droidloom/runtime/* \
-    /usr/bin/droidloom* \
-    /usr/share/polkit-1 \
-    /usr/share/dbus-1 \
+    /usr/lib/systemd/system/droidloom* \
+    /usr/share/droidloom \
+    /usr/share/polkit-1/actions/org.droidloom* \
     /usr/bin/zenity
 
 # Deploy GApps (optional)
@@ -60,10 +60,6 @@ cp -f ./hooks/*.hook ./AppDir/bin/
 # Fix Droidloom paths
 sed -i "s|/usr/lib/droidloom|$DL_LIB_LINK/droidloom|g" \
     ./AppDir/share/droidloom/cell-template.json
-
-# Deploy systemd units
-mkdir -p ./AppDir/share/droidloom/systemd/system \
-         ./AppDir/share/droidloom/systemd/user
 
 sed \
     -e "s|/usr/bin/droidloom|$DL_LIB_LINK/droidloom/droidloom|g" \
