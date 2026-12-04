@@ -2,6 +2,10 @@
 
 set -eu
 
+# Use the dir next to this script
+CURRENTDIR="$(dirname -- "$(realpath -- "$0")")"
+cd -- "$CURRENTDIR"
+
 # Have these packages
 # droidloom-runtime
 # droidloom-image
@@ -126,7 +130,22 @@ while IFS= read -r wrapper; do
     cp -p "$real" "$wrapper"
 done
 
+# Pin the extraction directory so repeated launches reuse it instead of
+# leaving a new ~3 GiB tree in /tmp every time.
+BUILD_ID=$(
+    {
+        cat ./AppDir/share/droidloom/package.json
+        find ./AppDir \
+            \( -type f -printf 'f %P %s %T@\n' \) -o \
+            \( -type l -printf 'l %P -> %l\n' \)
+    } | LC_ALL=C sort | md5sum | cut -c1-12
+)
+DL_TARGET=/tmp/droidloom-appimage-$BUILD_ID
+
 # Turn AppDir into AppImage
-# Disable FUSE since we run into limitations with actions requiring elevated rights
+
 echo 'unset APPIMAGE_EXTRACT_AND_RUN' >> ./AppDir/.env
-ADD_PERMA_ENV_VARS='APPIMAGE_EXTRACT_AND_RUN=1' ./quick-sharun --make-appimage
+ADD_PERMA_ENV_VARS="APPIMAGE_EXTRACT_AND_RUN=1
+APPIMAGE_TARGET_DIR=$DL_TARGET
+./quick-sharun --make-appimage
+popd >/dev/null

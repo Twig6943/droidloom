@@ -21,10 +21,10 @@ _install_host_files_droidloom() (
 	rule_src="$APPDIR"/share/polkit-1/actions/org.droidloom.setup.policy
 	rule_dst=/usr/share/polkit-1/actions/org.droidloom.setup.policy
 
-	dbus_src="$APPDIR"/lib/systemd/system/droidloomd.service
+	dbus_src="$APPDIR"/share/droidloom/systemd/system/droidloomd.service
 	dbus_dst=/usr/lib/systemd/system/droidloomd.service
 
-	user_src="$APPDIR"/lib/systemd/user/droidloom*
+	user_src="$APPDIR"/share/droidloom/systemd/user/droidloom*
 	user_dst=/usr/lib/systemd/user
 
 	desktop_directory_src="$APPDIR"/share/desktop-directories/droidloom.directory
@@ -91,6 +91,7 @@ _start_droidloom() {
 	fi
 }
 
+ln -sfn "$APPDIR/lib" /tmp/droidloom-appimage-lib
 _install_host_files_droidloom || :
 
 # This part is commented out because droidloom doesn't offer custom image support.
