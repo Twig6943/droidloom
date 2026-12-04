@@ -12,7 +12,7 @@ DL_LIB_LINK=/tmp/droidloom-appimage-lib
 #export UPINFO="gh-releases-zsync|${GITHUB_REPOSITORY%/*}|${GITHUB_REPOSITORY#*/}|latest|*$ARCH.AppImage.zsync"
 
 export OUTPATH=./dist
-export ADD_HOOKS=self-updater.bg.hook
+export ADD_HOOKS=self-updater.hook
 export ICON=https://upload.wikimedia.org/wikipedia/commons/d/d7/Android_robot.svg
 export DESKTOP=DUMMY
 export MAIN_BIN=/usr/bin/droidloomctl

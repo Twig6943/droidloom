@@ -3,7 +3,6 @@
 _dl_socket=/run/droidloom/control.sock
 _dl_lib=/tmp/droidloom-appimage-lib
 _dl_logfile=/tmp/droidloomd-appimage.log
-_dl_sudocmd=
 
 _dl_log() {
     printf 'Droidloom: %s\n' "$*" >&2
@@ -20,41 +19,26 @@ _dl_link_paths() {
     ln -s "$APPDIR/lib" "$_dl_lib"
 }
 
-_dl_have_sudo() {
-    [ "$(id -u)" = 0 ] && return 0
-
-    if [ -t 0 ]; then
-        for cmd in sudo doas; do
-            if is_cmd "$cmd"; then
-                _dl_sudocmd=$cmd
-                return 0
-            fi
-        done
-    fi
-
-    for cmd in pkexec lxqt-sudo run0; do
-        if is_cmd "$cmd"; then
-            _dl_sudocmd=$cmd
-            return 0
+_get_sudocmd_droidloom() {
+    if [ "$(id -u)" = 0 ]; then
+        sudocmd=
+    elif is_cmd pkexec; then
+        sudocmd=pkexec
+    elif is_cmd lxqt-sudo; then
+        sudocmd=lxqt-sudo
+    elif [ -t 0 ]; then
+        if is_cmd sudo; then
+            sudocmd=sudo
+        elif is_cmd doas; then
+            sudocmd=doas
+        else
+            >&2 echo "ERROR: Droidloom needs sudo or doas to start!"
+            exit 1
         fi
-    done
-
-    return 1
-}
-
-_dl_sudo() {
-    if [ -n "$_dl_sudocmd" ]; then
-        "$_dl_sudocmd" "$@"
     else
-        "$@"
+        _dl_notify "Droidloom needs pkexec or lxqt-sudo to start. Launch the AppImage from a terminal so sudo/doas can be used instead."
+        exit 1
     fi
-}
-
-_dl_need_sudo() {
-    _dl_have_sudo && return 0
-
-    _dl_notify "Droidloom needs administrator privileges. Launch the AppImage from a terminal or install pkexec/lxqt-sudo."
-    return 1
 }
 
 _dl_config_ok() {
@@ -65,14 +49,14 @@ _dl_config_ok() {
 
 _dl_prepare_config() {
     _dl_config_ok && return 0
-    _dl_need_sudo || return 1
+    _get_sudocmd_droidloom
 
     _dl_log "Preparing Droidloom configuration..."
 
-    if [ "$_dl_sudocmd" = pkexec ]; then
+    if [ "$sudocmd" = pkexec ]; then
         "$_dl_lib/droidloom/droidloom-package-helper" prepare
     else
-        _dl_sudo /usr/bin/env PKEXEC_UID="$(id -u)" \
+        "${sudocmd:+$sudocmd }"/usr/bin/env PKEXEC_UID="$(id -u)" \
             "$_dl_lib/droidloom/droidloom-package-helper" setup \
             --uid "$(id -u)" \
             --data-home "${DATADIR:-$HOME/.local/share}" \
@@ -114,9 +98,9 @@ _dl_install_system_unit() {
     [ -d /run/systemd/system ] || return 0
     cmp -s "$src" "$dst" 2>/dev/null && return 0
 
-    _dl_need_sudo || return 1
+    _get_sudocmd_droidloom
 
-    _dl_sudo /usr/bin/env DL_SRC="$src" DL_DST="$dst" /bin/sh -c '
+    "${sudocmd:+$sudocmd }"/usr/bin/env DL_SRC="$src" DL_DST="$dst" /bin/sh -c '
         mkdir -p "${DL_DST%/*}" &&
         cp "$DL_SRC" "$DL_DST" &&
         chmod 0644 "$DL_DST" &&
@@ -135,11 +119,11 @@ _dl_wait_socket() {
 }
 
 _dl_start_directly() {
-    _dl_need_sudo || return 1
+    _get_sudocmd_droidloom
 
     _dl_log "Starting Droidloom daemon..."
 
-    _dl_sudo /usr/bin/env DL_LIB="$_dl_lib" /bin/sh -c '
+    "${sudocmd:+$sudocmd }"/usr/bin/env DL_LIB="$_dl_lib" /bin/sh -c '
         mkdir -p /run/droidloom &&
         chmod 0755 /run/droidloom &&
         exec "$DL_LIB/droidloom/droidloomd" \
@@ -156,8 +140,11 @@ _dl_ensure_daemon() {
     if [ -d /run/systemd/system ] && is_cmd systemctl; then
         if systemctl start droidloomd.service 2>/dev/null; then
             _dl_wait_socket && return 0
-        elif _dl_need_sudo && _dl_sudo systemctl start droidloomd.service; then
-            _dl_wait_socket && return 0
+        else
+            _get_sudocmd_droidloom
+            if "${sudocmd:+$sudocmd }" systemctl start droidloomd.service; then
+                _dl_wait_socket && return 0
+            fi
         fi
     fi
 
