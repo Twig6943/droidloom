@@ -41,6 +41,16 @@ chmod +x ./quick-sharun
     /usr/bin/droidloom* \
     /usr/bin/zenity
 
+# Deploy GApps (optional)
+if [ "${DROIDLOOM_GAPPS:-0}" = "1" ]; then
+    pacman -Q droidloom-gapps >/dev/null
+
+    ./quick-sharun \
+        /usr/lib/droidloom/addons/gapps \
+        /usr/share/licenses/droidloom-gapps \
+        /usr/share/doc/droidloom-gapps
+fi
+
 # Deploy hooks
 mkdir -p ./AppDir/bin
 cp -f ./hooks/*.hook ./AppDir/bin/

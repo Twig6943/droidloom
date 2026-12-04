@@ -27,6 +27,15 @@ jobs:
   build:
     runs-on: ubuntu-latest
 
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: vanilla
+            gapps: "0"
+          - variant: gapps
+            gapps: "1"
+
     container:
       image: archlinux:latest
 
@@ -72,10 +81,16 @@ jobs:
           pacman -Syu --needed --noconfirm \
             droidloom-runtime \
             droidloom-image \
-            droidloom-base \
-            droidloom-gapps
+            droidloom-base
+
+      - name: Install GApps
+        if: matrix.gapps == '1'
+        run: |
+          pacman -S --needed --noconfirm droidloom-gapps
 
       - name: Build AppImage
+        env:
+          DROIDLOOM_GAPPS: ${{ matrix.gapps }}
         run: |
           chown -R builder:builder .
           sudo -u builder bash <<'EOF'
@@ -84,22 +99,42 @@ jobs:
           cd packaging/AppImage
           chmod +x ./*.sh
           ./AppImage.sh
+
+          for file in ./dist/*.AppImage; do
+              [ -f "$file" ] || continue
+              mv "$file" "${file%.AppImage}-${{ matrix.variant }}.AppImage"
+          done
           EOF
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: AppImage
-          path: "packaging/AppImage/dist/*.AppImage"
+          name: AppImage-${{ matrix.variant }}
+          path: packaging/AppImage/dist/*.AppImage
           archive: false
 
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+
+    if: >-
+      github.event_name == 'push' ||
+      (github.event_name == 'workflow_dispatch' && github.event.inputs.release_tag != '')
+
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@v6
+        with:
+          pattern: AppImage-*
+          path: dist
+          merge-multiple: true
+
       - name: Create GitHub Release
-        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.release_tag != '')
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ github.event.inputs.release_tag || github.ref_name }}
           name: ${{ github.event.inputs.release_tag || github.ref_name }}
-          files: "packaging/AppImage/dist/*.AppImage"
+          files: dist/*.AppImage
           generate_release_notes: true
           draft: false
           prerelease: ${{ github.event.inputs.prerelease == 'true' }}
