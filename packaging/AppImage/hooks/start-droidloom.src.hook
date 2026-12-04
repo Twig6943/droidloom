@@ -18,18 +18,17 @@ _get_sudocmd_droidloom() {
 }
 
 _install_polkit_policy_droidloom() (
-    /usr/share/desktop-directories/droidloom.directory
-    desktop_directory_src="$APPDIR"/share/polkit-1/actions/org.droidloom.setup.policy
-	desktop_directory_dst=/usr/share/polkit-1/actions/org.droidloom.setup.policy
-	
 	rule_src="$APPDIR"/share/polkit-1/actions/org.droidloom.setup.policy
 	rule_dst=/usr/share/polkit-1/actions/org.droidloom.setup.policy
 
 	dbus_src="$APPDIR"/lib/systemd/system/droidloomd.service
-	dbus_dst=/usr/lib/systemd/system
+	dbus_dst=/usr/lib/systemd/system/droidloomd.service
 
 	user_src="$APPDIR"/lib/systemd/user/droidloom*.service
 	user_dst=/usr/lib/systemd/user
+
+    desktop_directory_src="$APPDIR"/share/desktop-directories/droidloom.directory
+	desktop_directory_dst=/usr/share/desktop-directories/droidloom.directory
 
 	if [ ! -f "$rule_dst" ] || [ ! -f "$dbus_dst/droidloomd.service" ]; then
 		zenity --width=555 --question --text "$(cat <<-EOF
@@ -39,8 +38,9 @@ _install_polkit_policy_droidloom() (
 		So we will have to install the following files:
 
 		* $rule_dst
-		* $dbus_dst/droidloomd.service
+		* $dbus_dst
 		* $user_dst/droidloom*.service
+		* $desktop_directory_dst
 
 		Be aware this will conflict with your package manager if you try to install droidloom with it!
 		In that case you will have to remove those files manually!

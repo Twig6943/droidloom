@@ -34,7 +34,15 @@ chmod +x ./quick-sharun
 
 # Deploy dependencies
 ./quick-sharun \
-    /usr/bin/droidloom* \
+    /usr/bin/droidloomd \
+    /usr/bin/droidloomctl \
+    /usr/bin/droidloom-applications \
+    /usr/bin/droidloom-audio \
+    /usr/bin/droidloom-devices \
+    /usr/bin/droidloom-doctor \
+    /usr/bin/droidloom-gpu-server \
+    /usr/bin/droidloom-supervisor \
+    /usr/bin/droidloom-wayland \
     /usr/lib/droidloom \
     /usr/lib/droidloom/images/images/product.img \
     /usr/lib/droidloom/images/images/system.img \
@@ -43,8 +51,8 @@ chmod +x ./quick-sharun
     /usr/lib/droidloom/runtime \
     /usr/lib/systemd/system \
     /usr/share/droidloom \
-    /usr/share/polkit-1/actions \
     /usr/share/desktop-directories/droidloom.directory \
+    /usr/share/polkit-1/actions \
     /usr/bin/zenity
 
 # Deploy GApps (optional)
@@ -57,18 +65,21 @@ if [ "${DROIDLOOM_GAPPS:-0}" = "1" ]; then
         /usr/share/doc/droidloom-gapps
 fi
 
-# Deploy hooks
-mkdir -p ./AppDir/bin
+mkdir -p \
+    ./AppDir/bin \
+    ./AppDir/share/droidloom/systemd/system \
+    ./AppDir/share/droidloom/systemd/user \
+    ./AppDir/share/applications
+
+# Deploy hooks & the directory file for the start menu
 cp -f ./hooks/*.hook ./AppDir/bin/
+cp -f /usr/share/desktop-directories/droidloom.directory ./AppDir/share/desktop-directories
 
 # Fix Droidloom paths
 sed -i "s|/usr/lib/droidloom|$DL_LIB_LINK/droidloom|g" \
     ./AppDir/share/droidloom/cell-template.json
 
 # Deploy systemd units
-#mkdir -p ./AppDir/share/droidloom/systemd/system \
-#         ./AppDir/share/droidloom/systemd/user
-
 sed \
     -e "s|/usr/bin/droidloom|$DL_LIB_LINK/droidloom/droidloom|g" \
     -e "s|^ExecStart=$DL_LIB_LINK/droidloom/droidloomd$|ExecStart=$DL_LIB_LINK/droidloom/droidloomd --supervisor $DL_LIB_LINK/droidloom/droidloom-supervisor|" \
