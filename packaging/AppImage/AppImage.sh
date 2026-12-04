@@ -7,6 +7,7 @@ set -eu
 # droidloom-image
 # droidloom-base
 # droidloom-gapps (optional) / Set DROIDLOOM_GAPPS=1 to bundle gapps to the AppImage
+# zenity-rs
 # Installed on the system you're going to build an AppImage on.
 # See docs/BUILDING.md to see how those packages can be built, or run ship.yml workflow
 
@@ -17,7 +18,7 @@ export ARCH VERSION
 export OUTPATH=./dist
 export ADD_HOOKS="self-updater.hook"
 export ICON=DUMMY
-export DESKTOP=DUMMY
+export DESKTOP=/usr/share/applications/droidloom-install-apk.desktop
 export MAIN_BIN=/usr/bin/droidloomctl
 
 SHARUN="https://raw.githubusercontent.com/pkgforge-dev/Anylinux-AppImages/refs/heads/main/useful-tools/quick-sharun.sh"
@@ -43,6 +44,7 @@ chmod +x ./quick-sharun
     /usr/lib/systemd/system \
     /usr/share/droidloom \
     /usr/share/polkit-1/actions \
+    /usr/share/desktop-directories/droidloom.directory \
     /usr/bin/zenity
 
 # Deploy GApps (optional)

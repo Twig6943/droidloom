@@ -18,6 +18,10 @@ _get_sudocmd_droidloom() {
 }
 
 _install_polkit_policy_droidloom() (
+    /usr/share/desktop-directories/droidloom.directory
+    desktop_directory_src="$APPDIR"/share/polkit-1/actions/org.droidloom.setup.policy
+	desktop_directory_dst=/usr/share/polkit-1/actions/org.droidloom.setup.policy
+	
 	rule_src="$APPDIR"/share/polkit-1/actions/org.droidloom.setup.policy
 	rule_dst=/usr/share/polkit-1/actions/org.droidloom.setup.policy
 
@@ -26,6 +30,7 @@ _install_polkit_policy_droidloom() (
 
 	user_src="$APPDIR"/lib/systemd/user/droidloom*.service
 	user_dst=/usr/lib/systemd/user
+
 	if [ ! -f "$rule_dst" ] || [ ! -f "$dbus_dst/droidloomd.service" ]; then
 		zenity --width=555 --question --text "$(cat <<-EOF
 		We need to install a few dbus and polkit files for this application to work
