@@ -32,7 +32,7 @@ jobs:
       matrix:
         include:
           - variant: vanilla
-            gapps: "0"
+            gapps: ""
           - variant: gapps
             gapps: "1"
 
@@ -50,12 +50,12 @@ jobs:
             wget \
             curl \
             patchelf \
-            xorg-server-xvfb \
+            xorg-server-xvfb
 
       - name: Install zenity-rs
         run: |
-            curl -L https://github.com/QaidVoid/zenity-rs/releases/latest/download/zenity-rs-$(uname -m)-linux -o /usr/bin/zenity
-            chmod +x /usr/bin/zenity
+          curl -L https://github.com/QaidVoid/zenity-rs/releases/latest/download/zenity-rs-$(uname -m)-linux -o /usr/bin/zenity
+          chmod +x /usr/bin/zenity
 
       - name: Create build user
         run: |
@@ -95,6 +95,7 @@ jobs:
       - name: Build AppImage
         env:
           DROIDLOOM_GAPPS: ${{ matrix.gapps }}
+          VERSION: ${{ github.event.inputs.release_tag || github.ref_name }}
         run: |
           chown -R builder:builder .
           sudo -u builder bash <<'EOF'
@@ -102,12 +103,8 @@ jobs:
 
           cd packaging/AppImage
           chmod +x ./*.sh
-          ./AppImage.sh
 
-          for file in ./dist/*.AppImage; do
-              [ -f "$file" ] || continue
-              mv "$file" "${file%.AppImage}-${{ matrix.variant }}.AppImage"
-          done
+          ./AppImage.sh
           EOF
 
       - name: Upload build artifacts

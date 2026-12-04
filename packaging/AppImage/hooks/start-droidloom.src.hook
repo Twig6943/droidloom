@@ -17,7 +17,7 @@ _get_sudocmd_droidloom() {
 	fi
 }
 
-_install_polkit_policy_droidloom() (
+_install_host_files_droidloom() (
 	rule_src="$APPDIR"/share/polkit-1/actions/org.droidloom.setup.policy
 	rule_dst=/usr/share/polkit-1/actions/org.droidloom.setup.policy
 
@@ -53,6 +53,7 @@ _install_polkit_policy_droidloom() (
 		  cp -v '$rule_src' '$rule_dst'
 		  cp -v $dbus_src '$dbus_dst/'
 		  cp -v $user_src '$user_dst/'
+		  cp -v $desktop_directory_src '$desktop_directory_dst/'
 		"
 	fi
 )
@@ -89,7 +90,7 @@ _start_droidloom() {
 	fi
 }
 
-_install_polkit_policy_droidloom || :
+_install_host_files_droidloom || :
 
 # This part is commented out because droidloom doesn't offer custom image support.
 # Might uncomment it one day if it gets implemented

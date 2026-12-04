@@ -16,6 +16,8 @@ VERSION=$(pacman -Q droidloom-base | awk '{print $2; exit}')
 export ARCH VERSION
 
 export OUTPATH=./dist
+export OUTNAME="Droidloom${DROIDLOOM_GAPPS:+-GApps}-${VERSION}-${ARCH}.AppImage"
+
 export ADD_HOOKS="self-updater.hook"
 export ICON=DUMMY
 export DESKTOP=/usr/share/applications/droidloom-install-apk.desktop
