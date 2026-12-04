@@ -39,6 +39,8 @@ chmod +x ./quick-sharun
     /usr/lib/droidloom/images/images/vendor.raw.img \
     /usr/lib/droidloom/runtime/* \
     /usr/bin/droidloom* \
+    /usr/share/polkit-1 \
+    /usr/share/dbus-1 \
     /usr/bin/zenity
 
 # Deploy GApps (optional)

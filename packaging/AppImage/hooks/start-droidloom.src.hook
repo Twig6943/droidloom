@@ -97,7 +97,8 @@ _install_polkit_policy_droidloom || :
 #	fi
 #fi
 
+# Decide whether to bundle a launcher or not
 if [ -z "$1" ]; then
 	_start_droidloom
-	set -- show-full-ui
+	set -- launch amirz.rootless.nexuslauncher
 fi
