@@ -55,6 +55,7 @@ jobs:
       - name: Install zenity-rs
         run: |
             curl -L https://github.com/QaidVoid/zenity-rs/releases/latest/download/zenity-rs-$(uname -m)-linux -o /usr/bin/zenity
+            chmod +x /usr/bin/zenity
 
       - name: Create build user
         run: |

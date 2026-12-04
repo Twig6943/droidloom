@@ -100,4 +100,4 @@ done
 # Turn AppDir into AppImage
 # Disable FUSE since we run into limitations with actions requiring elevated rights
 echo 'unset APPIMAGE_EXTRACT_AND_RUN' >> ./AppDir/.env
-ADD_PERMA_ENV_VARS='APPIMAGE_EXTRACT_AND_RUN=1' quick-sharun --make-appimage
+ADD_PERMA_ENV_VARS='APPIMAGE_EXTRACT_AND_RUN=1' ./quick-sharun --make-appimage
