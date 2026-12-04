@@ -645,7 +645,7 @@ fn desktop_entry(
 ) -> String {
     let icon = icon.unwrap_or("application-x-executable");
     format!(
-        "[Desktop Entry]\nType=Application\nVersion=1.0\nName={}\nComment=Android application via Droidloom\nTryExec={}\nExec={} launch {} --component {} --user {}\nIcon={}\nTerminal=false\nStartupNotify=true\nStartupWMClass={}\nX-Droidloom-Managed=true\nX-Droidloom-Package={}\nX-Droidloom-Component={}\nX-Droidloom-User={}\n",
+        "[Desktop Entry]\nType=Application\nVersion=1.0\nName={}\nComment=Android application via Droidloom\nTryExec={}\nExec={} launch {} --component {} --user {}\nIcon={}\nTerminal=false\nStartupNotify=true\nCategories=X-Droidloom;\nStartupWMClass={}\nX-Droidloom-Managed=true\nX-Droidloom-Package={}\nX-Droidloom-Component={}\nX-Droidloom-User={}\n",
         escape_desktop_value(&application.name),
         droidloomctl.display(),
         droidloomctl.display(),

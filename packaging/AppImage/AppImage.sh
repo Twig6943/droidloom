@@ -2,6 +2,14 @@
 
 set -eu
 
+# Have these packages
+# droidloom-runtime
+# droidloom-image
+# droidloom-base
+# droidloom-gapps (optional)
+# Installed on the system you're going to build an AppImage on.
+# See docs/BUILDING.md to see how those packages can be built, or run ship.yml workflow
+
 ARCH=$(uname -m)
 VERSION=$(pacman -Q droidloom-base | awk '{print $2; exit}')
 export ARCH VERSION

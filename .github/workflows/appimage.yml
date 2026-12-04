@@ -71,7 +71,9 @@ jobs:
         run: |
           pacman -Syu --needed --noconfirm \
             droidloom-runtime \
-            droidloom-image
+            droidloom-image \
+            droidloom-base \
+            droidloom-gapps
 
       - name: Build AppImage
         run: |
