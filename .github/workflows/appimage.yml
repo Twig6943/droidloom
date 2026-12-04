@@ -51,7 +51,10 @@ jobs:
             curl \
             patchelf \
             xorg-server-xvfb \
-            zenity
+
+      - name: Install zenity-rs
+        run: |
+            curl -L https://github.com/QaidVoid/zenity-rs/releases/latest/download/zenity-rs-$(uname -m)-linux -o /usr/bin/zenity
 
       - name: Create build user
         run: |
