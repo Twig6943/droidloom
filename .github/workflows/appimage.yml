@@ -41,7 +41,8 @@ jobs:
             wget \
             curl \
             patchelf \
-            xorg-server-xvfb
+            xorg-server-xvfb \
+            zenity
 
       - name: Create build user
         run: |

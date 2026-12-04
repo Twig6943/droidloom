@@ -1,0 +1,103 @@
+#!/bin/sh
+
+_get_sudocmd_droidloom() {
+	if is_cmd pkexec; then
+		sudocmd=pkexec
+	elif is_cmd lxqt-sudo; then
+		sudocmd=lxqt-sudo
+	elif [ -t 0 ]; then
+		if   is_cmd sudo; then sudocmd=sudo
+		elif is_cmd doas; then sudocmd=doas
+		else >&2 echo "ERROR: We need sudo or doas to start droidloom!"; exit 1
+		fi
+	else
+		zenity --error --text "We need 'pkexec' or 'lxqt-sudo' to setup droidloom"
+		zenity --info --text "Launch the AppImage from the terminal so we can prompt sudo/doas instead"
+		exit 1
+	fi
+}
+
+_install_polkit_policy_droidloom() (
+	rule_src="$APPDIR"/share/polkit-1/actions/org.droidloom.setup.policy
+	rule_dst=/usr/share/polkit-1/actions/org.droidloom.setup.policy
+
+	dbus_src1="$APPDIR"/share/dbus-1/system-services/droidloom.service
+	dbus_dst1=/usr/share/dbus-1/system-services/droidloom.service
+
+	if [ ! -f "$rule_dst" ] || [ ! -f "$dbus_dst1" ] || [ ! -f "$dbus_dst2" ]; then
+		zenity --width=555 --question --text "$(cat <<-EOF
+		We need to install a few dbus and polkit files for this application to work
+		Normally we would place them in /usr/local/share, but for some reason it doesn't work
+
+		So we will have to install the following files to /usr/share:
+
+		* $rule_dst
+		* $dbus_dst1
+
+		Be aware this will conflict with your package manager if you try to install droidloom with it!
+		In that case you will have to remove those files manually!
+		EOF
+		)" || return 1
+		_get_sudocmd_droidloom
+		"$sudocmd" /bin/sh -c "
+		  mkdir -p /usr/share/polkit-1/actions
+		  mkdir -p /usr/share/dbus-1/system-services
+		  mkdir -p /usr/share/dbus-1/system.d
+		  cp -v \"$rule_src\"   \"$rule_dst\"
+		  cp -v \"$dbus_src1\"  \"$dbus_dst1\"
+		"
+	fi
+)
+
+# need to finish this part
+_is_running() {
+	droidloomctl status | grep -Eqi 'Container:.*(RUNNING|FROZEN)' || return 1
+}
+
+_start_droidloom() {
+	if ! _is_running; then
+		_get_sudocmd_droidloom
+		"$sudocmd" "$APPDIR"/bin/droidloomctl start &
+	fi
+	# now we need to wait for the container to start
+	count=0
+	while :; do
+		if _is_running; then
+			break
+		fi
+		sleep 1
+		count=$(( count + 1 ))
+		if [ "$count" -gt 10 ]; then
+			zenity --error --width=350 --error --text "$(cat <<-EOF
+			droidloom failed to start!
+			EOF
+			)" || :
+			break
+		fi
+	done
+	if ! _is_session_running; then
+		droidloomctl start &
+		sleep 1
+	fi
+}
+
+_install_polkit_policy_droidloom || :
+
+# This part is commented out because droidloom doesn't offer custom image support.
+# Might uncomment it one day if it gets implemented
+#if [ -z "$1" ]; then
+#	if [ ! -d /var/lib/droidloom/images ]; then
+#		_get_sudocmd_droidloom
+#		zenity --width=555 --question --text "$(cat <<-EOF
+#		We need to download and install droidloom images, this will take a while
+#		You might want run the application from the terminal to monitor progress
+#		EOF
+#		)"
+#		"$sudocmd" "$APPDIR"/bin/python3 "$APPDIR"/bin/droidloomctl init
+#	fi
+#fi
+
+if [ -z "$1" ]; then
+	_start_droidloom
+	set -- show-full-ui
+fi
