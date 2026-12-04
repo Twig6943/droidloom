@@ -3,25 +3,25 @@
 set -eu
 
 ARCH=$(uname -m)
-VERSION=$(pacman -Q droidloom-base | awk '{print $2}')
+VERSION=$(pacman -Q droidloom-base | awk '{print $2; exit}')
 export ARCH VERSION
 
-SHARUN="https://raw.githubusercontent.com/pkgforge-dev/Anylinux-AppImages/refs/heads/main/useful-tools/quick-sharun.sh"
-DL_LIB_LINK=/tmp/droidloom-appimage-lib
-
-#export UPINFO="gh-releases-zsync|${GITHUB_REPOSITORY%/*}|${GITHUB_REPOSITORY#*/}|latest|*$ARCH.AppImage.zsync"
-
 export OUTPATH=./dist
-export ADD_HOOKS=self-updater.hook
+export ADD_HOOKS="self-updater.hook"
 export ICON=https://upload.wikimedia.org/wikipedia/commons/d/d7/Android_robot.svg
 export DESKTOP=DUMMY
 export MAIN_BIN=/usr/bin/droidloomctl
 
-rm -rf AppDir dist
+SHARUN="https://raw.githubusercontent.com/pkgforge-dev/Anylinux-AppImages/refs/heads/main/useful-tools/quick-sharun.sh"
+DL_LIB_LINK=/tmp/droidloom-appimage-lib
 
+rm -rf ./AppDir ./dist
+
+# Download quick-sharun
 wget --retry-connrefused --tries=30 "$SHARUN" -O ./quick-sharun
 chmod +x ./quick-sharun
 
+# Deploy dependencies
 ./quick-sharun \
     /usr/lib/droidloom \
     /usr/share/droidloom \
@@ -30,42 +30,48 @@ chmod +x ./quick-sharun
     /usr/lib/droidloom/images/images/system_ext.img \
     /usr/lib/droidloom/images/images/vendor.raw.img \
     /usr/lib/droidloom/runtime/* \
-    /usr/bin/droidloom*
+    /usr/bin/droidloom* \
+    /usr/bin/zenity
 
-mkdir -p AppDir/bin
-cp -f ./hooks/*.hook AppDir/bin/
+# Deploy hooks
+mkdir -p ./AppDir/bin
+cp -f ./hooks/*.hook ./AppDir/bin/
 
+# Fix Droidloom paths
 sed -i "s|/usr/lib/droidloom|$DL_LIB_LINK/droidloom|g" \
-    AppDir/share/droidloom/cell-template.json
+    ./AppDir/share/droidloom/cell-template.json
 
-mkdir -p AppDir/share/droidloom/systemd/system \
-         AppDir/share/droidloom/systemd/user
+# Deploy systemd units
+mkdir -p ./AppDir/share/droidloom/systemd/system \
+         ./AppDir/share/droidloom/systemd/user
 
 sed \
     -e "s|/usr/bin/droidloom|$DL_LIB_LINK/droidloom/droidloom|g" \
     -e "s|^ExecStart=$DL_LIB_LINK/droidloom/droidloomd$|ExecStart=$DL_LIB_LINK/droidloom/droidloomd --supervisor $DL_LIB_LINK/droidloom/droidloom-supervisor|" \
     /usr/lib/systemd/system/droidloomd.service \
-    > AppDir/share/droidloom/systemd/system/droidloomd.service
+    > ./AppDir/share/droidloom/systemd/system/droidloomd.service
 
 for unit in /usr/lib/systemd/user/droidloom*.service \
             /usr/lib/systemd/user/droidloom*.socket; do
     [ -f "$unit" ] || continue
 
     sed "s|/usr/bin/droidloom|$DL_LIB_LINK/droidloom/droidloom|g" \
-        "$unit" > "AppDir/share/droidloom/systemd/user/${unit##*/}"
+        "$unit" > "./AppDir/share/droidloom/systemd/user/${unit##*/}"
 done
 
+# Link Droidloom binaries
 for bin in droidloomctl droidloomd droidloom-supervisor \
            droidloom-package-helper droidloom-wayland \
            droidloom-applications droidloom-audio \
            droidloom-devices droidloom-gpu-server; do
-    ln -sfn "../../bin/$bin" "AppDir/lib/droidloom/$bin"
+    ln -sfn "../../bin/$bin" "./AppDir/lib/droidloom/$bin"
 done
 
-find AppDir/lib/droidloom -type f -samefile AppDir/sharun |
+# Replace Sharun wrappers with original binaries
+find ./AppDir/lib/droidloom -type f -samefile ./AppDir/sharun |
 while IFS= read -r wrapper; do
     name=${wrapper##*/}
-    real="AppDir/shared/bin/$name"
+    real="./AppDir/shared/bin/$name"
 
     [ -f "$real" ] || continue
 
@@ -73,7 +79,7 @@ while IFS= read -r wrapper; do
     cp -p "$real" "$wrapper"
 done
 
-echo 'unset APPIMAGE_EXTRACT_AND_RUN' >> AppDir/.env
-
-ADD_PERMA_ENV_VARS=APPIMAGE_EXTRACT_AND_RUN=1 \
-    ./quick-sharun --make-appimage
+# Turn AppDir into AppImage
+# Disable FUSE since we run into limitations with actions requiring elevated rights
+echo 'unset APPIMAGE_EXTRACT_AND_RUN' >> ./AppDir/.env
+ADD_PERMA_ENV_VARS='APPIMAGE_EXTRACT_AND_RUN=1' quick-sharun --make-appimage
