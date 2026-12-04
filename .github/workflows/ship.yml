@@ -15,7 +15,6 @@ permissions:
 
 jobs:
   ship:
-    if: github.repository == 'denialwm/droidloom' && github.ref == 'refs/heads/main'
     runs-on: [self-hosted, Linux, X64, droidloom-builder]
     timeout-minutes: 1380
     permissions:
