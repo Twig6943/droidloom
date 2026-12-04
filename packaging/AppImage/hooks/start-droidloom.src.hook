@@ -31,7 +31,7 @@ _install_polkit_policy_droidloom() (
 		We need to install a few dbus and polkit files for this application to work
 		Normally we would place them in /usr/local/share, but for some reason it doesn't work
 
-		So we will have to install the following files to /usr/share:
+		So we will have to install the following files:
 
 		* $rule_dst
 		* $dbus_dst/droidloomd.service

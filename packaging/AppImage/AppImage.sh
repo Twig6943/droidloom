@@ -16,7 +16,7 @@ export ARCH VERSION
 
 export OUTPATH=./dist
 export ADD_HOOKS="self-updater.hook"
-export ICON=https://upload.wikimedia.org/wikipedia/commons/d/d7/Android_robot.svg
+export ICON=DUMMY
 export DESKTOP=DUMMY
 export MAIN_BIN=/usr/bin/droidloomctl
 
@@ -26,7 +26,9 @@ DL_LIB_LINK=/tmp/droidloom-appimage-lib
 rm -rf ./AppDir ./dist
 
 # Download quick-sharun
-wget --retry-connrefused --tries=30 "$SHARUN" -O ./quick-sharun
+#wget --retry-connrefused --tries=30 "$SHARUN" -O ./quick-sharun
+wget --retry-connrefused --tries=30 -4 "$SHARUN" -O ./quick-sharun
+
 chmod +x ./quick-sharun
 
 # Deploy dependencies
@@ -37,10 +39,10 @@ chmod +x ./quick-sharun
     /usr/lib/droidloom/images/images/system.img \
     /usr/lib/droidloom/images/images/system_ext.img \
     /usr/lib/droidloom/images/images/vendor.raw.img \
-    /usr/lib/droidloom/runtime/* \
-    /usr/lib/systemd/system/droidloom* \
+    /usr/lib/droidloom/runtime \
+    /usr/lib/systemd/system \
     /usr/share/droidloom \
-    /usr/share/polkit-1/actions/org.droidloom* \
+    /usr/share/polkit-1/actions \
     /usr/bin/zenity
 
 # Deploy GApps (optional)
@@ -60,6 +62,10 @@ cp -f ./hooks/*.hook ./AppDir/bin/
 # Fix Droidloom paths
 sed -i "s|/usr/lib/droidloom|$DL_LIB_LINK/droidloom|g" \
     ./AppDir/share/droidloom/cell-template.json
+
+# Deploy systemd units
+#mkdir -p ./AppDir/share/droidloom/systemd/system \
+#         ./AppDir/share/droidloom/systemd/user
 
 sed \
     -e "s|/usr/bin/droidloom|$DL_LIB_LINK/droidloom/droidloom|g" \
