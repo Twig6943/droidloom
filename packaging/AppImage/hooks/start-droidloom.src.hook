@@ -24,13 +24,15 @@ _install_host_files_droidloom() (
 	dbus_src="$APPDIR"/lib/systemd/system/droidloomd.service
 	dbus_dst=/usr/lib/systemd/system/droidloomd.service
 
-	user_src="$APPDIR"/lib/systemd/user/droidloom*.service
+	user_src="$APPDIR"/lib/systemd/user/droidloom*
 	user_dst=/usr/lib/systemd/user
 
-    desktop_directory_src="$APPDIR"/share/desktop-directories/droidloom.directory
-	desktop_directory_dst=/usr/share/desktop-directories/droidloom.directory
+	desktop_directory_src="$APPDIR"/share/desktop-directories/droidloom.directory
+	desktop_directory_dst="$HOME"/.local/share/desktop-directories
 
-	if [ ! -f "$rule_dst" ] || [ ! -f "$dbus_dst/droidloomd.service" ]; then
+	if [ ! -f "$rule_dst" ] || [ ! -f "$dbus_dst" ] || \
+	   ! ls "$user_dst"/droidloom*.service "$user_dst"/droidloom*.socket >/dev/null 2>&1 || \
+	   [ ! -f "$desktop_directory_dst/droidloom.directory" ]; then
 		zenity --width=555 --question --text "$(cat <<-EOF
 		We need to install a few dbus and polkit files for this application to work
 		Normally we would place them in /usr/local/share, but for some reason it doesn't work
@@ -40,21 +42,22 @@ _install_host_files_droidloom() (
 		* $rule_dst
 		* $dbus_dst
 		* $user_dst/droidloom*.service
-		* $desktop_directory_dst
+		* $user_dst/droidloom*.socket
+		* $desktop_directory_dst/droidloom.directory
 
 		Be aware this will conflict with your package manager if you try to install droidloom with it!
 		In that case you will have to remove those files manually!
 		EOF
 		)" || return 1
-		_get_sudocmd_droidloom
+		_get_sudocmd_droidloom || return 1
+
 		"$sudocmd" /bin/sh -c "
-		  mkdir -p /usr/share/polkit-1/actions
-		  mkdir -p '$rule_dst' '$dbus_dst' '$user_dst'
+		  mkdir -p /usr/share/polkit-1/actions /usr/lib/systemd/system '$user_dst' '$desktop_directory_dst'
 		  cp -v '$rule_src' '$rule_dst'
-		  cp -v $dbus_src '$dbus_dst/'
+		  cp -v '$dbus_src' '$dbus_dst'
 		  cp -v $user_src '$user_dst/'
-		  cp -v $desktop_directory_src '$desktop_directory_dst/'
-		"
+		  cp -v '$desktop_directory_src' '$desktop_directory_dst/'
+		" || return 1
 	fi
 )
 
@@ -66,7 +69,7 @@ _is_running() {
 
 _start_droidloom() {
 	if ! _is_running; then
-		_get_sudocmd_droidloom
+		_get_sudocmd_droidloom || return 1
 		"$sudocmd" "$APPDIR"/bin/droidloomctl start &
 	fi
 	# now we need to wait for the container to start
@@ -78,11 +81,8 @@ _start_droidloom() {
 		sleep 1
 		count=$(( count + 1 ))
 		if [ "$count" -gt 10 ]; then
-			zenity --error --width=350 --error --text "$(cat <<-EOF
-			droidloom failed to start!
-			EOF
-			)" || :
-			break
+			zenity --error --width=350 --text "droidloom failed to start!" || :
+			return 1
 		fi
 	done
 	if ! _is_session_running; then

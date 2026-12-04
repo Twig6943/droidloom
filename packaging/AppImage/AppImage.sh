@@ -79,6 +79,8 @@ mkdir -p \
     ./AppDir/bin \
     ./AppDir/share/droidloom/systemd/system \
     ./AppDir/share/droidloom/systemd/user \
+    ./AppDir/share/desktop-directories \
+    ./AppDir/lib/systemd/user \
     ./AppDir/share/applications
 
 # Deploy hooks & the directory file for the start menu
