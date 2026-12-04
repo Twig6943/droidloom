@@ -15,8 +15,14 @@ ARCH=$(uname -m)
 VERSION=$(pacman -Q droidloom-base | awk '{print $2; exit}')
 export ARCH VERSION
 
+if [ "${DROIDLOOM_GAPPS:-0}" = "1" ]; then
+    VARIANT="-GApps"
+else
+    VARIANT="-Vanilla"
+fi
+
 export OUTPATH=./dist
-export OUTNAME="Droidloom${DROIDLOOM_GAPPS:+-GApps}-${VERSION}-${ARCH}.AppImage"
+export OUTNAME="Droidloom${VARIANT}-${VERSION}-${ARCH}.AppImage"
 
 export ADD_HOOKS="self-updater.hook"
 export ICON=DUMMY

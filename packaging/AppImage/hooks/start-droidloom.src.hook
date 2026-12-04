@@ -59,8 +59,9 @@ _install_host_files_droidloom() (
 )
 
 # need to finish this part
+# stopped
 _is_running() {
-	droidloomctl status | grep -Eqi 'Container:.*(RUNNING|FROZEN)' || return 1
+	droidloomctl status | grep -Eqi 'is .*(running)' || return 1
 }
 
 _start_droidloom() {

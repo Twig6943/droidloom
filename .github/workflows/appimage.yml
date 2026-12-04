@@ -32,7 +32,7 @@ jobs:
       matrix:
         include:
           - variant: vanilla
-            gapps: ""
+            gapps: "0"
           - variant: gapps
             gapps: "1"
 
