@@ -142,7 +142,7 @@ jobs:
         with:
           tag_name: ${{ github.event.inputs.release_tag || github.ref_name }}
           name: ${{ github.event.inputs.release_tag || github.ref_name }}
-          files: dist/*.AppImage
+          files: packaging/AppImage/dist/*.AppImage
           fail_on_unmatched_files: true
           generate_release_notes: true
           draft: false
