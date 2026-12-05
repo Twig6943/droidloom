@@ -123,7 +123,11 @@ jobs:
 
     if: >-
       github.event_name == 'push' ||
-      (github.event_name == 'workflow_dispatch' && github.event.inputs.release_tag != '')
+      (github.event_name == 'workflow_dispatch' &&
+      (github.event.inputs.release_tag != '' || github.ref_type == 'tag'))
+
+    permissions:
+      contents: write
 
     steps:
       - name: Download build artifacts
@@ -139,6 +143,7 @@ jobs:
           tag_name: ${{ github.event.inputs.release_tag || github.ref_name }}
           name: ${{ github.event.inputs.release_tag || github.ref_name }}
           files: dist/*.AppImage
+          fail_on_unmatched_files: true
           generate_release_notes: true
           draft: false
           prerelease: ${{ github.event.inputs.prerelease == 'true' }}
