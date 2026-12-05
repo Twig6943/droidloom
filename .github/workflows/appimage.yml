@@ -91,6 +91,7 @@ jobs:
         if: matrix.gapps == '1'
         run: |
           pacman -S --needed --noconfirm droidloom-gapps
+          pacman -Ql droidloom-gapps | grep /usr/share/doc/droidloom-gapp
 
       - name: Build AppImage
         env:
