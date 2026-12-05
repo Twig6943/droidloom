@@ -79,10 +79,12 @@ cp -f ./hooks/*.hook ./AppDir/bin/
 mkdir -p ./AppDir/share/desktop-directories
 cp -f /usr/share/desktop-directories/droidloom.directory ./AppDir/share/desktop-directories
 
-# Link Droidloom data to its system location
-#ln -sfn /usr/lib/droidloom ./AppDir/lib/droidloom
-
 # Turn AppDir into AppImage
-# disable FUSE since we run into limitations with actions that require elevated rights
 echo 'unset APPIMAGE_EXTRACT_AND_RUN' >> ./AppDir/.env
-ADD_PERMA_ENV_VARS='APPIMAGE_EXTRACT_AND_RUN=1' ./quick-sharun --make-appimage
+
+# Do NOT set APPIMAGE_EXTRACT_AND_RUN=1 by default. It seems to unpack
+# everything to /tmp and eventually causes crashes due to out of space
+# this seemingly happens since android image is bundled in this unlike waydroid maybe?
+# ADD_PERMA_ENV_VARS='APPIMAGE_EXTRACT_AND_RUN=1' ./quick-sharun --make-appimage
+
+./quick-sharun --make-appimage
