@@ -53,10 +53,10 @@ _install_host_files_droidloom() (
 		_get_sudocmd_droidloom || return 1
 
 		"$sudocmd" /bin/sh -c "
-		  mkdir -p 
-				/usr/share/polkit-1/actions/
-				/usr/lib/systemd/system/
-				/usr/lib/systemd/user
+		  mkdir -p \
+				/usr/share/polkit-1/actions/ \
+				/usr/lib/systemd/system/ \
+				/usr/lib/systemd/user \
 				\"$HOME/.local/share/desktop-directories\"
 
 		  cp -v \"$rule_src\" \"$rule_dst\"
