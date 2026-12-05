@@ -68,15 +68,11 @@ _install_host_files_droidloom() (
 	fi
 )
 
-# 'droidloomctl status' reports 'cell ... is running from ...' once the
-# cell is up, even while Android is still booting
 _is_running() {
 	droidloomctl status | grep -qi 'is running' || return 1
 }
 
 _start_droidloom() {
-	# 'droidloomctl start' is a user session operation; it asks for
-	# administrator authentication itself when Droidloom is not set up yet
 	if ! _is_running; then
 		droidloomctl start &
 	fi

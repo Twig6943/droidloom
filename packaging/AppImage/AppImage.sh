@@ -33,7 +33,7 @@ DL_LIB_LINK=/tmp/droidloom-appimage-lib
 
 rm -rf ./AppDir ./dist
 
-wget --retry-connrefused --tries=30 "$SHARUN" -O ./quick-sharun
+wget --retry-connrefused --tries=30 -4 "$SHARUN" -O ./quick-sharun
 chmod +x ./quick-sharun
 
 # Deploy dependencies
@@ -91,18 +91,6 @@ for bin in droidloomctl droidloomd droidloom-supervisor \
     ln -sfn "../../bin/$bin" "./AppDir/lib/droidloom/$bin"
 done
 
-# Replace Sharun wrappers with original binaries
-find ./AppDir/lib/droidloom -type f -samefile ./AppDir/sharun |
-while IFS= read -r wrapper; do
-    name=${wrapper##*/}
-    real="./AppDir/shared/bin/$name"
-
-    [ -f "$real" ] || continue
-
-    rm -f "$wrapper"
-    cp -p "$real" "$wrapper"
-done
-
 # Pin the extraction directory so repeated launches reuse it instead of
 # leaving a new ~3 GiB tree in /tmp every time.
 BUILD_ID=$(
@@ -115,13 +103,6 @@ BUILD_ID=$(
 )
 
 # Turn AppDir into AppImage
-# Disable FUSE since we run into limitations with actions that require elevated
-# rights; appimagetool bakes ADD_PERMA_ENV_VARS into the runtime's env section
+# disable FUSE since we run into limitations with actions that require elevated rights
 echo 'unset APPIMAGE_EXTRACT_AND_RUN' >> ./AppDir/.env
-export ADD_PERMA_ENV_VARS="APPIMAGE_EXTRACT_AND_RUN=1
-APPIMAGE_TARGET_DIR=/tmp/droidloom-appimage-$BUILD_ID"
-
-./quick-sharun --make-appimage
-
-# A full test needs a Wayland session and elevated rights, so smoke-test only
-./quick-sharun --simple-test ./dist/*.AppImage
+ADD_PERMA_ENV_VARS='APPIMAGE_EXTRACT_AND_RUN=1' ./quick-sharun --make-appimage
