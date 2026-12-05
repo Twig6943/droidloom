@@ -2,21 +2,17 @@
 
 set -eu
 
-# Use the dir next to this script
-CURRENTDIR="$(dirname -- "$(realpath -- "$0")")"
-cd -- "$CURRENTDIR"
+# Always run from the directory next to this script
+cd -- "$(dirname -- "$(realpath -- "$0")")"
 
-# Have these packages
-# droidloom-runtime
-# droidloom-image
-# droidloom-base
-# droidloom-gapps (optional) / Set DROIDLOOM_GAPPS=1 to bundle gapps to the AppImage
+# Packages needed on the build system:
+# droidloom-runtime droidloom-image droidloom-base
+# droidloom-gapps (optional; set DROIDLOOM_GAPPS=1 to bundle it)
 # zenity-rs
-# Installed on the system you're going to build an AppImage on.
-# See docs/BUILDING.md to see how those packages can be built, or run ship.yml workflow
+# See docs/BUILDING.md or the ship.yml workflow
 
 ARCH=$(uname -m)
-VERSION=$(pacman -Q droidloom-base | awk '{print $2; exit}')
+VERSION=${VERSION:-$(pacman -Q droidloom-base | awk '{print $2; exit}')}
 export ARCH VERSION
 
 if [ "${DROIDLOOM_GAPPS:-0}" = "1" ]; then
@@ -27,10 +23,7 @@ fi
 
 export OUTPATH=./dist
 export OUTNAME="Droidloom${VARIANT}-${VERSION}-${ARCH}.AppImage"
-
 export ADD_HOOKS="self-updater.hook"
-
-#export UPINFO="gh-releases-zsync|${GITHUB_REPOSITORY%/*}|${GITHUB_REPOSITORY#*/}|latest|*$ARCH.AppImage.zsync"
 export ICON=DUMMY
 export DESKTOP=/usr/share/applications/droidloom-install-apk.desktop
 export MAIN_BIN=/usr/bin/droidloomctl
@@ -40,10 +33,7 @@ DL_LIB_LINK=/tmp/droidloom-appimage-lib
 
 rm -rf ./AppDir ./dist
 
-# Download quick-sharun
-#wget --retry-connrefused --tries=30 "$SHARUN" -O ./quick-sharun
 wget --retry-connrefused --tries=30 "$SHARUN" -O ./quick-sharun
-
 chmod +x ./quick-sharun
 
 # Deploy dependencies
@@ -64,8 +54,8 @@ chmod +x ./quick-sharun
     /usr/lib/droidloom/images/images/vendor.raw.img \
     /usr/lib/droidloom/runtime \
     /usr/lib/systemd/system \
+    /usr/lib/systemd/user \
     /usr/share/droidloom \
-    /usr/share/desktop-directories/droidloom.directory \
     /usr/share/polkit-1/actions \
     /usr/bin/zenity
 
@@ -79,36 +69,19 @@ if [ "${DROIDLOOM_GAPPS:-0}" = "1" ]; then
         /usr/share/doc/droidloom-gapps
 fi
 
-mkdir -p \
-    ./AppDir/bin \
-    ./AppDir/share/droidloom/systemd/system \
-    ./AppDir/share/droidloom/systemd/user \
-    ./AppDir/share/desktop-directories \
-    ./AppDir/lib/systemd/user \
-    ./AppDir/share/applications
+# Ship only Droidloom's units and policy out of the system directories
+find ./AppDir/lib/systemd ./AppDir/share/polkit-1 \
+    \! -name '*droidloom*' \( -type f -o -type l \) -delete
+find ./AppDir/lib/systemd ./AppDir/share/polkit-1 -depth -type d -empty -delete
 
 # Deploy hooks & the directory file for the start menu
 cp -f ./hooks/*.hook ./AppDir/bin/
+mkdir -p ./AppDir/share/desktop-directories
 cp -f /usr/share/desktop-directories/droidloom.directory ./AppDir/share/desktop-directories
 
 # Fix Droidloom paths
 sed -i "s|/usr/lib/droidloom|$DL_LIB_LINK/droidloom|g" \
     ./AppDir/share/droidloom/cell-template.json
-
-# Deploy systemd units
-sed \
-    -e "s|/usr/bin/droidloom|$DL_LIB_LINK/droidloom/droidloom|g" \
-    -e "s|^ExecStart=$DL_LIB_LINK/droidloom/droidloomd$|ExecStart=$DL_LIB_LINK/droidloom/droidloomd --supervisor $DL_LIB_LINK/droidloom/droidloom-supervisor|" \
-    /usr/lib/systemd/system/droidloomd.service \
-    > ./AppDir/share/droidloom/systemd/system/droidloomd.service
-
-for unit in /usr/lib/systemd/user/droidloom*.service \
-            /usr/lib/systemd/user/droidloom*.socket; do
-    [ -f "$unit" ] || continue
-
-    sed "s|/usr/bin/droidloom|$DL_LIB_LINK/droidloom/droidloom|g" \
-        "$unit" > "./AppDir/share/droidloom/systemd/user/${unit##*/}"
-done
 
 # Link Droidloom binaries
 for bin in droidloomctl droidloomd droidloom-supervisor \
@@ -140,12 +113,15 @@ BUILD_ID=$(
             \( -type l -printf 'l %P -> %l\n' \)
     } | LC_ALL=C sort | md5sum | cut -c1-12
 )
-DL_TARGET=/tmp/droidloom-appimage-$BUILD_ID
 
 # Turn AppDir into AppImage
-
+# Disable FUSE since we run into limitations with actions that require elevated
+# rights; appimagetool bakes ADD_PERMA_ENV_VARS into the runtime's env section
 echo 'unset APPIMAGE_EXTRACT_AND_RUN' >> ./AppDir/.env
-ADD_PERMA_ENV_VARS="APPIMAGE_EXTRACT_AND_RUN=1
-APPIMAGE_TARGET_DIR=$DL_TARGET
+export ADD_PERMA_ENV_VARS="APPIMAGE_EXTRACT_AND_RUN=1
+APPIMAGE_TARGET_DIR=/tmp/droidloom-appimage-$BUILD_ID"
+
 ./quick-sharun --make-appimage
-popd >/dev/null
+
+# A full test needs a Wayland session and elevated rights, so smoke-test only
+./quick-sharun --simple-test ./dist/*.AppImage

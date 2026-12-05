@@ -1,5 +1,7 @@
 #!/bin/sh
 
+DL_LIB_LINK=/tmp/droidloom-appimage-lib
+
 _get_sudocmd_droidloom() {
 	if is_cmd pkexec; then
 		sudocmd=pkexec
@@ -8,7 +10,7 @@ _get_sudocmd_droidloom() {
 	elif [ -t 0 ]; then
 		if   is_cmd sudo; then sudocmd=sudo
 		elif is_cmd doas; then sudocmd=doas
-		else >&2 echo "ERROR: We need sudo or doas to start droidloom!"; exit 1
+		else >&2 echo "ERROR: We need sudo or doas to setup droidloom!"; exit 1
 		fi
 	else
 		zenity --error --text "We need 'pkexec' or 'lxqt-sudo' to setup droidloom"
@@ -21,16 +23,16 @@ _install_host_files_droidloom() (
 	rule_src="$APPDIR"/share/polkit-1/actions/org.droidloom.setup.policy
 	rule_dst=/usr/share/polkit-1/actions/org.droidloom.setup.policy
 
-	dbus_src="$APPDIR"/share/droidloom/systemd/system/droidloomd.service
-	dbus_dst=/usr/lib/systemd/system/droidloomd.service
+	unit_src="$APPDIR"/lib/systemd/system/droidloomd.service
+	unit_dst=/usr/lib/systemd/system/droidloomd.service
 
-	user_src="$APPDIR"/share/droidloom/systemd/user/droidloom*
+	user_src="$APPDIR"/lib/systemd/user/droidloom*
 	user_dst=/usr/lib/systemd/user
 
 	desktop_directory_src="$APPDIR"/share/desktop-directories/droidloom.directory
 	desktop_directory_dst="$HOME"/.local/share/desktop-directories
 
-	if [ ! -f "$rule_dst" ] || [ ! -f "$dbus_dst" ] || \
+	if [ ! -f "$rule_dst" ] || [ ! -f "$unit_dst" ] || \
 	   ! ls "$user_dst"/droidloom*.service "$user_dst"/droidloom*.socket >/dev/null 2>&1 || \
 	   [ ! -f "$desktop_directory_dst/droidloom.directory" ]; then
 		zenity --width=555 --question --text "$(cat <<-EOF
@@ -40,7 +42,7 @@ _install_host_files_droidloom() (
 		So we will have to install the following files:
 
 		* $rule_dst
-		* $dbus_dst
+		* $unit_dst
 		* $user_dst/droidloom*.service
 		* $user_dst/droidloom*.socket
 		* $desktop_directory_dst/droidloom.directory
@@ -51,28 +53,34 @@ _install_host_files_droidloom() (
 		)" || return 1
 		_get_sudocmd_droidloom || return 1
 
+		# The units ship with /usr paths; patch them to the extracted AppImage
 		"$sudocmd" /bin/sh -c "
 		  mkdir -p /usr/share/polkit-1/actions /usr/lib/systemd/system '$user_dst' '$desktop_directory_dst'
 		  cp -v '$rule_src' '$rule_dst'
-		  cp -v '$dbus_src' '$dbus_dst'
-		  cp -v $user_src '$user_dst/'
+		  sed -e 's|/usr/bin/droidloom|$DL_LIB_LINK/droidloom/droidloom|g' \
+		      -e 's|^ExecStart=$DL_LIB_LINK/droidloom/droidloomd$|ExecStart=$DL_LIB_LINK/droidloom/droidloomd --supervisor $DL_LIB_LINK/droidloom/droidloom-supervisor|' \
+		      '$unit_src' > '$unit_dst'
+		  for unit in $user_src; do
+		      sed 's|/usr/bin/droidloom|$DL_LIB_LINK/droidloom/droidloom|g' \"\$unit\" > '$user_dst/'\"\${unit##*/}\"
+		  done
 		  cp -v '$desktop_directory_src' '$desktop_directory_dst/'
 		" || return 1
 	fi
 )
 
-# need to finish this part
-# stopped
+# 'droidloomctl status' reports 'cell ... is running from ...' once the
+# cell is up, even while Android is still booting
 _is_running() {
-	droidloomctl status | grep -Eqi 'is .*(running)' || return 1
+	droidloomctl status | grep -qi 'is running' || return 1
 }
 
 _start_droidloom() {
+	# 'droidloomctl start' is a user session operation; it asks for
+	# administrator authentication itself when Droidloom is not set up yet
 	if ! _is_running; then
-		_get_sudocmd_droidloom || return 1
-		"$sudocmd" "$APPDIR"/bin/droidloomctl start &
+		droidloomctl start &
 	fi
-	# now we need to wait for the container to start
+	# now we need to wait for the cell to start
 	count=0
 	while :; do
 		if _is_running; then
@@ -81,32 +89,15 @@ _start_droidloom() {
 		sleep 1
 		count=$(( count + 1 ))
 		if [ "$count" -gt 10 ]; then
-			zenity --error --width=350 --text "droidloom failed to start!" || :
+			zenity --error --width=350 --text "droidloom failed to start!
+Check 'droidloomctl status' from a terminal for details" || :
 			return 1
 		fi
 	done
-	if ! _is_session_running; then
-		droidloomctl start &
-		sleep 1
-	fi
 }
 
-ln -sfn "$APPDIR/lib" /tmp/droidloom-appimage-lib
+ln -sfn "$APPDIR/lib" "$DL_LIB_LINK"
 _install_host_files_droidloom || :
-
-# This part is commented out because droidloom doesn't offer custom image support.
-# Might uncomment it one day if it gets implemented
-#if [ -z "$1" ]; then
-#	if [ ! -d /var/lib/droidloom/images ]; then
-#		_get_sudocmd_droidloom
-#		zenity --width=555 --question --text "$(cat <<-EOF
-#		We need to download and install droidloom images, this will take a while
-#		You might want run the application from the terminal to monitor progress
-#		EOF
-#		)"
-#		"$sudocmd" "$APPDIR"/bin/python3 "$APPDIR"/bin/droidloomctl init
-#	fi
-#fi
 
 # Decide whether to bundle a launcher or not
 if [ -z "$1" ]; then
