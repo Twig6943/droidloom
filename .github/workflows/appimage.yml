@@ -133,20 +133,27 @@ jobs:
       - name: Download build artifacts
         uses: actions/download-artifact@v8
         with:
-          pattern: AppImage-*
+          pattern: "*"
           path: artifacts
           merge-multiple: true
 
       - name: Package AppImages
         run: |
+          set -e
           mkdir -p release
 
-          find artifacts -type f -name '*.AppImage' -exec cp {} release/ \;
+          find artifacts -type f \( \
+            -name 'Droidloom-GApps-*.AppImage' -o \
+            -name 'Droidloom-Vanilla-*.AppImage' \
+          \) -exec cp -v {} release/ \;
 
           echo "Release files:"
-          find release -type f -printf '%f\n'
+          ls -lh release/
 
-          test -n "$(find release -maxdepth 1 -type f -name '*.AppImage' -print -quit)"
+          test -n "$(find release -maxdepth 1 -type f -name '*.AppImage' -print -quit)" || {
+            echo "::error::No Droidloom AppImages found in downloaded artifacts."
+            exit 1
+          }
 
       - name: Publish release
         uses: softprops/action-gh-release@v3
