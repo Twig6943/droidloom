@@ -92,29 +92,6 @@ jobs:
         run: |
           pacman -S --needed --noconfirm droidloom-gapps
 
-          echo "=== Package files ==="
-          pacman -Ql droidloom-gapps
-
-          echo "=== Documentation directory ==="
-          ls -lah /usr/share/doc/
-          ls -lah /usr/share/doc/droidloom-gapps/ || true
-
-          echo "=== Package integrity ==="
-          pacman -Qkk droidloom-gapps
-
-          echo "=== Filesystem checks ==="
-          for file in \
-              /usr/lib/droidloom/addons/gapps \
-              /usr/share/licenses/droidloom-gapps \
-              /usr/share/doc/droidloom-gapps
-          do
-              if [ -e "$file" ]; then
-                  echo "EXISTS: $file"
-              else
-                  echo "MISSING: $file"
-              fi
-          done
-
       - name: Build AppImage
         env:
           DROIDLOOM_GAPPS: ${{ matrix.gapps }}

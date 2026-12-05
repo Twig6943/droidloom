@@ -70,8 +70,8 @@ if [ "${DROIDLOOM_GAPPS:-0}" = "1" ]; then
 
     ./quick-sharun \
         /usr/lib/droidloom/addons/gapps \
-        /usr/share/licenses/droidloom-gapps \
-        /usr/share/doc/droidloom-gapps
+        /usr/share/licenses/droidloom-gapps
+        # /usr/share/doc/droidloom-gapps # This directory doesn't get created in github actions for some reason
 fi
 
 # Deploy hooks & the directory file for the start menu
