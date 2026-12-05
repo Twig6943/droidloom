@@ -16,20 +16,19 @@ VERSION=${VERSION:-$(pacman -Q droidloom-base | awk '{print $2; exit}')}
 export ARCH VERSION
 
 if [ "${DROIDLOOM_GAPPS:-0}" = "1" ]; then
-    VARIANT="-GApps"
+    VARIANT="GApps"
 else
-    VARIANT="-Vanilla"
+    VARIANT="Vanilla"
 fi
 
 export OUTPATH=./dist
-export OUTNAME="Droidloom${VARIANT}-${VERSION}-${ARCH}.AppImage"
+export OUTNAME="Droidloom-${VARIANT}-${VERSION}-${ARCH}.AppImage"
 export ADD_HOOKS="self-updater.hook"
 export ICON=DUMMY
 export DESKTOP=/usr/share/applications/droidloom-install-apk.desktop
 export MAIN_BIN=/usr/bin/droidloomctl
 
 SHARUN="https://raw.githubusercontent.com/pkgforge-dev/Anylinux-AppImages/refs/heads/main/useful-tools/quick-sharun.sh"
-DL_LIB_LINK=/tmp/droidloom-appimage-lib
 
 rm -rf ./AppDir ./dist
 
@@ -53,13 +52,17 @@ chmod +x ./quick-sharun
     /usr/lib/droidloom/images/images/system_ext.img \
     /usr/lib/droidloom/images/images/vendor.raw.img \
     /usr/lib/droidloom/runtime \
-    /usr/lib/systemd/system/droidloom*.service \
-    /usr/lib/systemd/system/droidloom*.socket \
-    /usr/lib/systemd/user/droidloom*.service \
-    /usr/lib/systemd/user/droidloom*.socket \
+    /usr/lib/systemd/system \
+    /usr/lib/systemd/user \
     /usr/share/droidloom \
-    /usr/share/polkit-1/actions/*droidloom* \
+    /usr/share/polkit-1/actions \
     /usr/bin/zenity
+
+# delete everything not related to the app
+find ./AppDir/share/polkit-1/actions ./AppDir/lib/systemd/system ./AppDir/lib/systemd/user \
+  -type f \
+  ! -name '*droidloom*' \
+  -delete
 
 # Deploy GApps (optional)
 if [ "${DROIDLOOM_GAPPS:-0}" = "1" ]; then
@@ -76,28 +79,8 @@ cp -f ./hooks/*.hook ./AppDir/bin/
 mkdir -p ./AppDir/share/desktop-directories
 cp -f /usr/share/desktop-directories/droidloom.directory ./AppDir/share/desktop-directories
 
-# Fix Droidloom paths
-sed -i "s|/usr/lib/droidloom|$DL_LIB_LINK/droidloom|g" \
-    ./AppDir/share/droidloom/cell-template.json
-
-# Link Droidloom binaries
-for bin in droidloomctl droidloomd droidloom-supervisor \
-           droidloom-package-helper droidloom-wayland \
-           droidloom-applications droidloom-audio \
-           droidloom-devices droidloom-gpu-server; do
-    ln -sfn "../../bin/$bin" "./AppDir/lib/droidloom/$bin"
-done
-
-# Pin the extraction directory so repeated launches reuse it instead of
-# leaving a new ~3 GiB tree in /tmp every time.
-BUILD_ID=$(
-    {
-        cat ./AppDir/share/droidloom/package.json
-        find ./AppDir \
-            \( -type f -printf 'f %P %s %T@\n' \) -o \
-            \( -type l -printf 'l %P -> %l\n' \)
-    } | LC_ALL=C sort | md5sum | cut -c1-12
-)
+# Link Droidloom data to its system location
+#ln -sfn /usr/lib/droidloom ./AppDir/lib/droidloom
 
 # Turn AppDir into AppImage
 # disable FUSE since we run into limitations with actions that require elevated rights

@@ -1,7 +1,5 @@
 #!/bin/sh
 
-DL_LIB_LINK=/tmp/droidloom-appimage-lib
-
 _get_sudocmd_droidloom() {
 	if is_cmd pkexec; then
 		sudocmd=pkexec
@@ -23,18 +21,19 @@ _install_host_files_droidloom() (
 	rule_src="$APPDIR"/share/polkit-1/actions/org.droidloom.setup.policy
 	rule_dst=/usr/share/polkit-1/actions/org.droidloom.setup.policy
 
-	unit_src="$APPDIR"/lib/systemd/system/droidloomd.service
-	unit_dst=/usr/lib/systemd/system/droidloomd.service
+	system_src="$APPDIR"/lib/systemd/system/droidloomd.service
+	system_dst=/usr/lib/systemd/system/droidloomd.service
 
 	user_src="$APPDIR"/lib/systemd/user/droidloom*
 	user_dst=/usr/lib/systemd/user
 
 	desktop_directory_src="$APPDIR"/share/desktop-directories/droidloom.directory
-	desktop_directory_dst="$HOME"/.local/share/desktop-directories
+	desktop_directory_dst="$HOME"/.local/share/desktop-directories/droidloom.directory
 
-	if [ ! -f "$rule_dst" ] || [ ! -f "$unit_dst" ] || \
-	   ! ls "$user_dst"/droidloom*.service "$user_dst"/droidloom*.socket >/dev/null 2>&1 || \
-	   [ ! -f "$desktop_directory_dst/droidloom.directory" ]; then
+	if [ ! -f "$rule_dst" ] ||
+       [ ! -f "$system_dst" ] ||
+       [ ! -f "$user_dst"/droidloom* ]
+       [ ! -f "$desktop_directory_dst" ]; then
 		zenity --width=555 --question --text "$(cat <<-EOF
 		We need to install a few dbus and polkit files for this application to work
 		Normally we would place them in /usr/local/share, but for some reason it doesn't work
@@ -42,10 +41,10 @@ _install_host_files_droidloom() (
 		So we will have to install the following files:
 
 		* $rule_dst
-		* $unit_dst
+		* $system_dst
 		* $user_dst/droidloom*.service
 		* $user_dst/droidloom*.socket
-		* $desktop_directory_dst/droidloom.directory
+		* $desktop_directory_dst
 
 		Be aware this will conflict with your package manager if you try to install droidloom with it!
 		In that case you will have to remove those files manually!
@@ -53,18 +52,18 @@ _install_host_files_droidloom() (
 		)" || return 1
 		_get_sudocmd_droidloom || return 1
 
-		# The units ship with /usr paths; patch them to the extracted AppImage
 		"$sudocmd" /bin/sh -c "
-		  mkdir -p /usr/share/polkit-1/actions /usr/lib/systemd/system '$user_dst' '$desktop_directory_dst'
-		  cp -v '$rule_src' '$rule_dst'
-		  sed -e 's|/usr/bin/droidloom|$DL_LIB_LINK/droidloom/droidloom|g' \
-		      -e 's|^ExecStart=$DL_LIB_LINK/droidloom/droidloomd$|ExecStart=$DL_LIB_LINK/droidloom/droidloomd --supervisor $DL_LIB_LINK/droidloom/droidloom-supervisor|' \
-		      '$unit_src' > '$unit_dst'
-		  for unit in $user_src; do
-		      sed 's|/usr/bin/droidloom|$DL_LIB_LINK/droidloom/droidloom|g' \"\$unit\" > '$user_dst/'\"\${unit##*/}\"
-		  done
-		  cp -v '$desktop_directory_src' '$desktop_directory_dst/'
-		" || return 1
+		  mkdir -p 
+				/usr/share/polkit-1/actions/
+				/usr/lib/systemd/system/
+				/usr/lib/systemd/user
+				\"$HOME/.local/share/desktop-directories\"
+
+		  cp -v \"$rule_src\" \"$rule_dst\"
+		  cp -v \"$system_src\" \"$system_dst\"
+		  cp -v $user_src \"$user_dst/\"
+          cp -v \"$desktop_directory_src\" \"$desktop_directory_dst\"
+		"
 	fi
 )
 
@@ -86,13 +85,12 @@ _start_droidloom() {
 		count=$(( count + 1 ))
 		if [ "$count" -gt 10 ]; then
 			zenity --error --width=350 --text "droidloom failed to start!
-Check 'droidloomctl status' from a terminal for details" || :
+			Check 'journalctl --user -u droidloom.service' from a terminal for details" || :
 			return 1
 		fi
 	done
 }
 
-ln -sfn "$APPDIR/lib" "$DL_LIB_LINK"
 _install_host_files_droidloom || :
 
 # Decide whether to bundle a launcher or not
