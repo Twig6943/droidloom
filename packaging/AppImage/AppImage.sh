@@ -53,10 +53,12 @@ chmod +x ./quick-sharun
     /usr/lib/droidloom/images/images/system_ext.img \
     /usr/lib/droidloom/images/images/vendor.raw.img \
     /usr/lib/droidloom/runtime \
-    /usr/lib/systemd/system \
-    /usr/lib/systemd/user \
+    /usr/lib/systemd/system/droidloom*.service \
+    /usr/lib/systemd/system/droidloom*.socket \
+    /usr/lib/systemd/user/droidloom*.service \
+    /usr/lib/systemd/user/droidloom*.socket \
     /usr/share/droidloom \
-    /usr/share/polkit-1/actions \
+    /usr/share/polkit-1/actions/*droidloom* \
     /usr/bin/zenity
 
 # Deploy GApps (optional)
@@ -68,11 +70,6 @@ if [ "${DROIDLOOM_GAPPS:-0}" = "1" ]; then
         /usr/share/licenses/droidloom-gapps \
         /usr/share/doc/droidloom-gapps
 fi
-
-# Ship only Droidloom's units and policy out of the system directories
-find ./AppDir/lib/systemd ./AppDir/share/polkit-1 \
-    \! -name '*droidloom*' \( -type f -o -type l \) -delete
-find ./AppDir/lib/systemd ./AppDir/share/polkit-1 -depth -type d -empty -delete
 
 # Deploy hooks & the directory file for the start menu
 cp -f ./hooks/*.hook ./AppDir/bin/
