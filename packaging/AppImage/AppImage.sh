@@ -85,6 +85,4 @@ echo 'unset APPIMAGE_EXTRACT_AND_RUN' >> ./AppDir/.env
 # Do NOT set APPIMAGE_EXTRACT_AND_RUN=1 by default. It seems to unpack
 # everything to /tmp and eventually causes crashes due to out of space
 # this seemingly happens since android image is bundled in this unlike waydroid maybe?
-# ADD_PERMA_ENV_VARS='APPIMAGE_EXTRACT_AND_RUN=1' ./quick-sharun --make-appimage
-
-./quick-sharun --make-appimage
+ADD_PERMA_ENV_VARS='APPIMAGE_EXTRACT_AND_RUN=1' ./quick-sharun --make-appimage
