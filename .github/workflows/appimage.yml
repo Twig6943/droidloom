@@ -98,7 +98,10 @@ jobs:
           VERSION: ${{ github.event.inputs.release_tag || github.ref_name }}
         run: |
           chown -R builder:builder .
-          sudo -u builder bash <<'EOF'
+          sudo -u builder env \
+            DROIDLOOM_GAPPS="$DROIDLOOM_GAPPS" \
+            VERSION="$VERSION" \
+            bash <<'EOF'
           set -e
 
           cd packaging/AppImage
