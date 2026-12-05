@@ -1,0 +1,168 @@
+name: Release (AppImage)
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Release tag (example: 1.0.0)"
+        required: false
+        type: string
+
+      prerelease:
+        description: "Mark as prerelease"
+        required: false
+        default: "false"
+        type: choice
+        options:
+          - "false"
+          - "true"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: vanilla
+            gapps: "0"
+          - variant: gapps
+            gapps: "1"
+
+    container:
+      image: archlinux:latest
+
+    steps:
+      - name: Install base dependencies
+        run: |
+          pacman -Syu --noconfirm archlinux-keyring
+          pacman -Syu --noconfirm \
+            pkg-config \
+            base-devel \
+            sudo \
+            wget \
+            curl \
+            patchelf \
+            xorg-server-xvfb
+
+      - name: Install zenity-rs
+        run: |
+          curl -L https://github.com/QaidVoid/zenity-rs/releases/latest/download/zenity-rs-$(uname -m)-linux -o /usr/bin/zenity
+          chmod +x /usr/bin/zenity
+
+      - name: Create build user
+        run: |
+          useradd -m builder
+          echo "builder ALL=(ALL) NOPASSWD: ALL" >> /etc/sudoers
+
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Configure Droidloom repository
+        run: |
+          set -e
+
+          MACHINE=$(uname -m)
+
+          cat > /etc/pacman.d/droidloom.conf <<EOF
+          [droidloom]
+          SigLevel = Never
+          Server = https://denialwm.github.io/droidloom/${MACHINE}
+          CacheServer = https://github.com/denialwm/droidloom/releases/download/packages
+          EOF
+
+          printf '\nInclude = /etc/pacman.d/droidloom.conf\n' >> /etc/pacman.conf
+
+      - name: Install Droidloom
+        run: |
+          pacman -Syu --needed --noconfirm \
+            droidloom-runtime \
+            droidloom-image \
+            droidloom-base
+
+      - name: Install GApps
+        if: matrix.gapps == '1'
+        run: |
+          pacman -S --needed --noconfirm droidloom-gapps
+
+      - name: Build AppImage
+        env:
+          DROIDLOOM_GAPPS: ${{ matrix.gapps }}
+          VERSION: ${{ github.event.inputs.release_tag || github.ref_name }}
+        run: |
+          chown -R builder:builder .
+          sudo -u builder env \
+            DROIDLOOM_GAPPS="$DROIDLOOM_GAPPS" \
+            VERSION="$VERSION" \
+            bash <<'EOF'
+          set -e
+
+          cd packaging/AppImage
+          chmod +x ./*.sh
+
+          ./AppImage.sh
+          EOF
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: AppImage-${{ matrix.variant }}
+          path: packaging/AppImage/dist/*.AppImage
+          archive: false
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+
+    if: >-
+      github.event_name == 'push' ||
+      (github.event_name == 'workflow_dispatch' &&
+      (github.event.inputs.release_tag != '' || github.ref_type == 'tag'))
+
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@v8
+        with:
+          pattern: "*"
+          path: artifacts
+          merge-multiple: true
+
+      - name: Package AppImages
+        run: |
+          set -e
+          mkdir -p release
+
+          find artifacts -type f \( \
+            -name 'Droidloom-GApps-*.AppImage' -o \
+            -name 'Droidloom-Vanilla-*.AppImage' \
+          \) -exec cp -v {} release/ \;
+
+          echo "Release files:"
+          ls -lh release/
+
+          test -n "$(find release -maxdepth 1 -type f -name '*.AppImage' -print -quit)" || {
+            echo "::error::No Droidloom AppImages found in downloaded artifacts."
+            exit 1
+          }
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ github.event.inputs.release_tag || github.ref_name }}
+          name: ${{ github.event.inputs.release_tag || github.ref_name }}
+          prerelease: ${{ github.event.inputs.prerelease == 'true' }}
+          generate_release_notes: true
+          files: release/*.AppImage
+          fail_on_unmatched_files: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
