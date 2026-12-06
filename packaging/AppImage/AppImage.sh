@@ -28,6 +28,11 @@ export ICON=DUMMY
 export DESKTOP=/usr/share/applications/droidloom-install-apk.desktop
 export MAIN_BIN=/usr/bin/droidloomctl
 
+# Uncomment these if youre building on your host machine
+# to not have to use the I_WANT_FAT_APPIMAGE env var
+# For some reason droidloom-wayland requires I_WANT_FAT_APPIMAGE on non vps machine
+export STRACE_BINARY="droidloomd droidloomctl droidloom-applications droidloom-audio droidloom-devices droidloom-doctor droidloom-gpu-server droidloom-supervisor"
+
 SHARUN="https://raw.githubusercontent.com/pkgforge-dev/Anylinux-AppImages/refs/heads/main/useful-tools/quick-sharun.sh"
 
 rm -rf ./AppDir ./dist
@@ -47,6 +52,7 @@ chmod +x ./quick-sharun
     /usr/bin/droidloom-supervisor \
     /usr/bin/droidloom-wayland \
     /usr/lib/droidloom \
+    /usr/lib/droidloom/droidloom-package-helper \
     /usr/lib/droidloom/images/images/product.img \
     /usr/lib/droidloom/images/images/system.img \
     /usr/lib/droidloom/images/images/system_ext.img \
@@ -78,6 +84,14 @@ fi
 cp -f ./hooks/*.hook ./AppDir/bin/
 mkdir -p ./AppDir/share/desktop-directories
 cp -f /usr/share/desktop-directories/droidloom.directory ./AppDir/share/desktop-directories
+
+# Expose the bundled Droidloom libraries under the /usr/lib path expected by droidloomctl
+mkdir -p ./AppDir/usr/lib
+ln -sfn ../../lib/droidloom ./AppDir/usr/lib/droidloom
+
+# Expose the bundled Droidloom helper where sharun looks for it
+mkdir -p ./AppDir/lib/droidloom/.bin
+ln -sf ../../../shared/bin/droidloom-package-helper ./AppDir/lib/droidloom/.bin/droidloom-package-helper
 
 # Turn AppDir into AppImage
 echo 'unset APPIMAGE_EXTRACT_AND_RUN' >> ./AppDir/.env
