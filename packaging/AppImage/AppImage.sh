@@ -86,11 +86,9 @@ mkdir -p ./AppDir/share/desktop-directories
 cp -f /usr/share/desktop-directories/droidloom.directory ./AppDir/share/desktop-directories
 
 # Expose the bundled Droidloom libraries under the /usr/lib path expected by droidloomctl
-mkdir -p ./AppDir/usr/lib
+mkdir -p ./AppDir/usr/lib ./AppDir/lib/droidloom/.bin
 ln -sfn ../../lib/droidloom ./AppDir/usr/lib/droidloom
-
 # Expose the bundled Droidloom helper where sharun looks for it
-mkdir -p ./AppDir/lib/droidloom/.bin
 ln -sf ../../../shared/bin/droidloom-package-helper ./AppDir/lib/droidloom/.bin/droidloom-package-helper
 
 # Turn AppDir into AppImage
