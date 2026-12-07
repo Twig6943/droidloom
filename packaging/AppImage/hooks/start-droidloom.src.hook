@@ -30,10 +30,22 @@ _install_host_files_droidloom() (
 	desktop_directory_src="$APPDIR"/share/desktop-directories/droidloom.directory
 	desktop_directory_dst="$HOME"/.local/share/desktop-directories/droidloom.directory
 
-	if [ ! -f "$rule_dst" ] ||
-       [ ! -f "$system_dst" ] ||
-       [ ! -f "$user_dst"/droidloom* ]
-       [ ! -f "$desktop_directory_dst" ]; then
+    # TODO: Gotta figure out a way for this to not run each time (e.g. do a stable symlink
+    # to ~/.config/systemd/user)
+	# Reinstall when the bundled files changed, not just when they are missing.
+	# A new AppImage build uses new random /tmp path mappings, so stale units
+	# would otherwise point at paths that no longer exist.
+	needs_install=0
+	[ -f "$rule_dst" ] && cmp -s "$rule_src" "$rule_dst" || needs_install=1
+	[ -f "$system_dst" ] && cmp -s "$system_src" "$system_dst" || needs_install=1
+	[ -f "$desktop_directory_dst" ] && cmp -s "$desktop_directory_src" "$desktop_directory_dst" || needs_install=1
+	for user_file in "$APPDIR"/lib/systemd/user/droidloom*; do
+		[ -e "$user_file" ] || continue
+		[ -f "$user_dst/${user_file##*/}" ] &&
+			cmp -s "$user_file" "$user_dst/${user_file##*/}" || needs_install=1
+	done
+
+	if [ "$needs_install" = 1 ]; then
 		zenity --width=555 --question --text "$(cat <<-EOF
 		We need to install a few dbus and polkit files for this application to work
 		Normally we would place them in /usr/local/share, but for some reason it doesn't work
@@ -63,7 +75,10 @@ _install_host_files_droidloom() (
 		  cp -v \"$system_src\" \"$system_dst\"
 		  cp -v $user_src \"$user_dst/\"
           cp -v \"$desktop_directory_src\" \"$desktop_directory_dst\"
-		"
+		  systemctl daemon-reload
+		" || return 1
+		# The root daemon-reload above does not reach the user manager.
+		systemctl --user daemon-reload || :
 	fi
 )
 
