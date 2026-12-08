@@ -1,0 +1,66 @@
+#!/bin/sh
+
+# The AppImage runtime mounts the image with FUSE, and only the user who
+# mounted it may read through that mount: root, which pkexec and systemd run
+# as, is refused, so the setup helper, the daemon and the bundled Android
+# images cannot be started from it. Droidloom extracts the image into the
+# user's data folder and runs from there instead: root can read every file,
+# and the paths the installed units, the polkit action and
+# /etc/droidloom/cell.json name stay valid after the AppImage exits.
+
+_droidloom_data_home=${XDG_DATA_HOME:-}
+case $_droidloom_data_home in
+/*) _droidloom_data_home=${_droidloom_data_home%/} ;;
+*) _droidloom_data_home=${HOME:-}/.local/share ;;
+esac
+_droidloom_appdir_parent=$_droidloom_data_home/droidloom
+_droidloom_appdir=$_droidloom_appdir_parent/appimage
+_droidloom_build_record=$_droidloom_appdir_parent/appimage.build
+
+# Size and timestamp tell one AppImage file from another.
+_droidloom_build() {
+	[ -f "$APPIMAGE" ] && stat -Lc '%s %Y' -- "$APPIMAGE"
+}
+
+# uruntime reuses a fixed extraction target without comparing it to the image,
+# so the recorded build decides whether the tree is extracted again. Only the
+# extracted run records it: an extraction that never reached the application
+# leaves no record, and the next start replaces it.
+if [ -n "${APPIMAGE:-}" ] && [ -n "${HOME:-}" ]; then
+	build=$(_droidloom_build) || build=
+	recorded=$(cat -- "$_droidloom_build_record" 2>/dev/null) || recorded=
+	changed=0
+	if [ -n "$build" ] && [ "$recorded" != "$build" ]; then
+		changed=1
+	fi
+	case ${APPDIR:-} in
+	"$_droidloom_appdir")
+		# The tree is in place: this build's start is what makes it the
+		# recorded one.
+		if [ "$changed" = 1 ]; then
+			mkdir -p -- "$_droidloom_appdir_parent" &&
+				printf '%s\n' "$build" >"$_droidloom_build_record" || :
+		fi
+		;;
+	*)
+		# DROIDLOOM_EXTRACTING keeps a runtime that ignores the option from
+		# mounting and extracting after each other, forever.
+		if [ -z "${DROIDLOOM_EXTRACTING:-}" ]; then
+			if [ "$changed" = 1 ]; then
+				rm -rf -- "$_droidloom_appdir"
+				rm -f -- "$_droidloom_build_record"
+			fi
+			# The tree is the installation, not a temporary unpacking.
+			APPIMAGE_TARGET_DIR=$_droidloom_appdir
+			NO_CLEANUP=1
+			DROIDLOOM_EXTRACTING=1
+			export APPIMAGE_TARGET_DIR NO_CLEANUP DROIDLOOM_EXTRACTING
+			# This run put its own bin folder in front of PATH; the extracted
+			# run puts its own there.
+			PATH=${PATH#"${APPDIR:-}/bin:"}
+			export PATH
+			exec "$APPIMAGE" --appimage-extract-and-run "$@"
+		fi
+		;;
+	esac
+fi

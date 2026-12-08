@@ -24,17 +24,17 @@ _install_host_files_droidloom() (
 	system_src="$APPDIR"/lib/systemd/system/droidloomd.service
 	system_dst=/usr/lib/systemd/system/droidloomd.service
 
-	user_src="$APPDIR"/lib/systemd/user/droidloom*
 	user_dst=/usr/lib/systemd/user
 
 	desktop_directory_src="$APPDIR"/share/desktop-directories/droidloom.directory
 	desktop_directory_dst="$HOME"/.local/share/desktop-directories/droidloom.directory
 
-    # TODO: Gotta figure out a way for this to not run each time (e.g. do a stable symlink
-    # to ~/.config/systemd/user)
-	# Reinstall when the bundled files changed, not just when they are missing.
-	# A new AppImage build uses new random /tmp path mappings, so stale units
-	# would otherwise point at paths that no longer exist.
+	# Reinstall when the bundled files changed, not just when they are missing,
+	# and otherwise only compare them: these copies are what root starts, and
+	# asking for the password on every start would be noise.
+	# A new AppImage build maps the bundled paths to new random /tmp names, so
+	# its units and action differ from the installed ones and are replaced
+	# once, when that build first starts.
 	needs_install=0
 	[ -f "$rule_dst" ] && cmp -s "$rule_src" "$rule_dst" || needs_install=1
 	[ -f "$system_dst" ] && cmp -s "$system_src" "$system_dst" || needs_install=1
@@ -64,19 +64,31 @@ _install_host_files_droidloom() (
 		)" || return 1
 		_get_sudocmd_droidloom || return 1
 
-		"$sudocmd" /bin/sh -c "
-		  mkdir -p \
+		# The bundled files come from the extracted tree, below a home folder
+		# that may contain spaces: the root shell gets them as arguments.
+		set -- "$rule_src" "$rule_dst" "$system_src" "$system_dst" \
+			"$user_dst" "$desktop_directory_src" "$desktop_directory_dst" \
+			"$HOME/.local/share/desktop-directories" \
+			"$APPDIR"/lib/systemd/user/droidloom*
+		"$sudocmd" /bin/sh -c '
+			rule_src=$1 rule_dst=$2 system_src=$3 system_dst=$4
+			user_dst=$5 desktop_directory_src=$6
+			desktop_directory_dst=$7 desktop_directory_dir=$8
+			shift 8
+
+			mkdir -p \
 				/usr/share/polkit-1/actions/ \
 				/usr/lib/systemd/system/ \
 				/usr/lib/systemd/user \
-				\"$HOME/.local/share/desktop-directories\"
+				"$desktop_directory_dir" || exit 1
 
-		  cp -v \"$rule_src\" \"$rule_dst\"
-		  cp -v \"$system_src\" \"$system_dst\"
-		  cp -v $user_src \"$user_dst/\"
-          cp -v \"$desktop_directory_src\" \"$desktop_directory_dst\"
-		  systemctl daemon-reload
-		" || return 1
+			cp -v -- "$rule_src" "$rule_dst" &&
+				cp -v -- "$system_src" "$system_dst" &&
+				cp -v -- "$@" "$user_dst/" &&
+				cp -v -- "$desktop_directory_src" "$desktop_directory_dst" ||
+				exit 1
+			systemctl daemon-reload
+		' sh "$@" || return 1
 		# The root daemon-reload above does not reach the user manager.
 		systemctl --user daemon-reload || :
 	fi

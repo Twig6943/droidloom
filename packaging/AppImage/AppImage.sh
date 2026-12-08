@@ -163,8 +163,8 @@ for unit in ./AppDir/lib/systemd/system/droidloom*.service \
         "$unit"
 done
 
-# The daemon defaults to /usr/bin/droidloom-supervisor, which only exists in a
-# system packaged install.
+# The daemon defaults to /usr/bin/droidloom-supervisor
+# which only exists in a system package install.
 system_unit=./AppDir/lib/systemd/system/droidloomd.service
 if [ -f "$system_unit" ] && ! grep -q -- '--supervisor' "$system_unit"; then
     sed -i \
@@ -178,4 +178,8 @@ echo 'unset APPIMAGE_EXTRACT_AND_RUN' >> ./AppDir/.env
 # Do NOT set APPIMAGE_EXTRACT_AND_RUN=1 by default. It seems to unpack
 # everything to /tmp and eventually causes crashes due to out of space
 # this seemingly happens since android image is bundled in this unlike waydroid maybe?
+# AppRun extracts the image into the user's own data folder instead, where that
+# space exists and where root, which pkexec and systemd run as, can read it:
+# a FUSE mount is readable by the mounting user alone. See
+# hooks/00-extracted-appdir.hook.
 ./quick-sharun --make-appimage
