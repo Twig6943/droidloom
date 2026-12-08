@@ -120,8 +120,6 @@ _start_droidloom() {
 
 _install_host_files_droidloom || :
 
-# Decide whether to bundle a launcher or not
 if [ -z "$1" ]; then
 	_start_droidloom
-	set -- launch amirz.rootless.nexuslauncher
 fi
