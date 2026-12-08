@@ -31,7 +31,7 @@ export MAIN_BIN=/usr/bin/droidloomctl
 # Uncomment these if youre building on your host machine
 # to not have to use the I_WANT_FAT_APPIMAGE env var
 # For some reason droidloom-wayland requires I_WANT_FAT_APPIMAGE on non vps machine
-export STRACE_BINARY="droidloomd droidloomctl droidloom-applications droidloom-audio droidloom-devices droidloom-doctor droidloom-gpu-server droidloom-supervisor"
+# export STRACE_BINARY="droidloomd droidloomctl droidloom-applications droidloom-audio droidloom-devices droidloom-doctor droidloom-gpu-server droidloom-supervisor"
 
 SHARUN="https://raw.githubusercontent.com/pkgforge-dev/Anylinux-AppImages/refs/heads/main/useful-tools/quick-sharun.sh"
 
